@@ -11,8 +11,11 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppLoader } from '@/components/ui/AppLoader';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/localization';
+import { listenForRecoveryLinks } from '@/lib/recoveryLink';
 
 SplashScreen.preventAutoHideAsync();
+// Password reset links can arrive before any screen mounts (#52).
+listenForRecoveryLinks();
 
 function RootLayoutNav() {
   const { activeTheme, isReady } = usePreferences();
@@ -63,6 +66,9 @@ function RootLayoutNav() {
           <Stack.Screen name="trips/[id]/days/[dayId]/items/[itemId]/edit" />
           <Stack.Screen name="trips/location-picker" />
         </Stack.Protected>
+
+        {/* Opened from the password reset email; must work signed in or out (#52). */}
+        <Stack.Screen name="reset-password" />
       </Stack>
     </ThemeProvider>
   );
