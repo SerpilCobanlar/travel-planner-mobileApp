@@ -233,6 +233,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_my_account: { Args: never; Returns: undefined }
       get_trip_member_role: { Args: { trip_uuid: string }; Returns: string }
       is_trip_public: { Args: { trip_uuid: string }; Returns: boolean }
     }

@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, StyleSheet, View, useColorScheme } from 'react-native';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/Button';
@@ -21,8 +21,31 @@ export default function ProfileScreen() {
   
   const { data: username } = useProfileUsername(user?.id);
 
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
+  };
+
+  // #21: Google Play requires in-app account deletion (see delete_my_account()).
+  const deleteAccount = async () => {
+    setIsDeleting(true);
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) {
+      console.error('DELETE_ACCOUNT_ERROR', error);
+      setIsDeleting(false);
+      Alert.alert(t('auth.error'), t('profile.deleteAccountError'));
+      return;
+    }
+    // The user no longer exists on the server; just clear the local session.
+    await supabase.auth.signOut({ scope: 'local' });
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(t('profile.deleteAccountTitle'), t('profile.deleteAccountMessage'), [
+      { text: t('trip.cancel'), style: 'cancel' },
+      { text: t('profile.deleteAccountConfirm'), style: 'destructive', onPress: deleteAccount },
+    ]);
   };
 
   const getSystemThemeText = () => {
@@ -119,6 +142,14 @@ export default function ProfileScreen() {
         onPress={handleLogout}
         style={styles.logoutButton}
         variant="ghost"
+      />
+
+      <Button
+        title={t('profile.deleteAccount')}
+        onPress={handleDeleteAccount}
+        loading={isDeleting}
+        variant="ghost"
+        textStyle={{ color: colors.error }}
       />
     </Screen>
   );

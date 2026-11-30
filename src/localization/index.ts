@@ -50,6 +50,12 @@ export const dictionaries = {
       themeDark: 'Koyu',
       language: 'Dil',
       logout: 'Çıkış Yap',
+      deleteAccount: 'Hesabımı sil',
+      deleteAccountTitle: 'Hesabın silinsin mi?',
+      deleteAccountMessage:
+        'Hesabın ve profilin kalıcı olarak silinir, bu işlem geri alınamaz. Sadece senin olan geziler silinir; başka üyelerin de olduğu gezilerin sahipliği o üyelerden birine geçer.',
+      deleteAccountConfirm: 'Kalıcı olarak sil',
+      deleteAccountError: 'Hesabın silinemedi. Lütfen tekrar dene.',
     },
     // Common
     common: {
@@ -304,6 +310,12 @@ export const dictionaries = {
       themeDark: 'Dark',
       language: 'Language',
       logout: 'Logout',
+      deleteAccount: 'Delete my account',
+      deleteAccountTitle: 'Delete your account?',
+      deleteAccountMessage:
+        'Your account and profile are permanently deleted; this cannot be undone. Trips only you are in are deleted; trips with other members are handed over to one of them.',
+      deleteAccountConfirm: 'Delete permanently',
+      deleteAccountError: 'Your account could not be deleted. Please try again.',
     },
     // Common
     common: {
