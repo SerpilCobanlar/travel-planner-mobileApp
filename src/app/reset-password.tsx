@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import * as Linking from 'expo-linking';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabaseClient';
+import { useRecoveryStatus } from '@/lib/recoveryLink';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { Screen } from '@/components/ui/Screen';
@@ -30,80 +30,31 @@ type Output = z.output<typeof schema>;
 type LinkState = 'checking' | 'ready' | 'invalid' | 'done';
 
 /**
- * Supabase appends the recovery session to the redirect URL:
- * implicit flow → `#access_token=…&refresh_token=…&type=recovery`,
- * PKCE flow → `?code=…`, failures → `#error=…&error_code=otp_expired`.
+ * Step 2 of the reset flow (#52): opened from the email link; outside the auth guards.
+ * The link itself is handled by `recoveryLink.ts` (it arrives before this screen mounts).
  */
-function parseRecoveryUrl(url: string) {
-  const [beforeHash, hash = ''] = url.split('#');
-  const query = new URLSearchParams(beforeHash.split('?')[1] ?? '');
-  const fragment = new URLSearchParams(hash);
-  return {
-    accessToken: fragment.get('access_token'),
-    refreshToken: fragment.get('refresh_token'),
-    code: query.get('code'),
-    error: fragment.get('error') ?? query.get('error'),
-  };
-}
-
-/** Step 2 of the reset flow (#52): opened from the email link; outside the auth guards. */
 export default function ResetPasswordScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
-  const url = Linking.useURL();
-  const handledUrl = useRef<string | null>(null);
-  const [linkState, setLinkState] = useState<LinkState>('checking');
+  const recovery = useRecoveryStatus();
+  const [timedOut, setTimedOut] = useState(false);
+  const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  // No usable link after a few seconds (e.g. screen opened without one): show the error state.
+  // Opened without a reset link (e.g. back navigation): give up after a few seconds.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setLinkState((state) => (state === 'checking' ? 'invalid' : state));
-    }, 5000);
+    const timer = setTimeout(() => setTimedOut(true), 5000);
     return () => clearTimeout(timer);
   }, []);
 
-  // Turn the link into a session so updateUser() is allowed.
-  useEffect(() => {
-    if (!url || handledUrl.current === url) return;
-    handledUrl.current = url;
-
-    // TEMP DEBUG (#52): URL shape with secrets masked
-    console.log('RESET_URL_DEBUG', url.replace(/(access_token|refresh_token|code|token)=[^&#]+/g, '$1=***'));
-
-    (async () => {
-      const { accessToken, refreshToken, code, error } = parseRecoveryUrl(url);
-      if (error) {
-        console.log('RESET_URL_DEBUG link error:', error);
-        setLinkState('invalid');
-        return;
-      }
-
-      let sessionError: unknown = null;
-      if (accessToken && refreshToken) {
-        ({ error: sessionError } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        }));
-      } else if (code) {
-        ({ error: sessionError } = await supabase.auth.exchangeCodeForSession(code));
-      } else {
-        // Opened without tokens (e.g. typed URL); fine only if already signed in via the link.
-        const { data } = await supabase.auth.getSession();
-        console.log('RESET_URL_DEBUG no tokens, session:', !!data.session);
-        setLinkState(data.session ? 'ready' : 'invalid');
-        return;
-      }
-
-      if (sessionError) {
-        console.error('RESET_PASSWORD_SESSION_ERROR', sessionError);
-        setLinkState('invalid');
-        return;
-      }
-      setLinkState('ready');
-    })();
-  }, [url]);
+  const linkState: LinkState = done
+    ? 'done'
+    : recovery === 'ready' || recovery === 'invalid'
+      ? recovery
+      : recovery === 'idle' && timedOut
+        ? 'invalid'
+        : 'checking';
 
   const {
     control,
@@ -122,7 +73,7 @@ export default function ResetPasswordScreen() {
       setServerError(error.message.toLowerCase().includes('different') ? t('auth.passwordSameAsOld') : t('auth.error'));
       return;
     }
-    setLinkState('done');
+    setDone(true);
   });
 
   return (
