@@ -76,6 +76,55 @@ export type Database = {
           },
         ]
       }
+      trip_invitations: {
+        Row: {
+          created_at: string
+          id: string
+          invited_by: string
+          invitee_id: string
+          role: string
+          trip_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          invited_by: string
+          invitee_id: string
+          role: string
+          trip_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          invited_by?: string
+          invitee_id?: string
+          role?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_invitations_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_invitations_invitee_id_fkey"
+            columns: ["invitee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_invitations_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_items: {
         Row: {
           cost: number | null
@@ -233,9 +282,27 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_trip_invitation: { Args: { invitation_id: string }; Returns: string }
       delete_my_account: { Args: never; Returns: undefined }
       get_trip_member_role: { Args: { trip_uuid: string }; Returns: string }
+      is_trip_member: {
+        Args: { trip_uuid: string; user_uuid: string }
+        Returns: boolean
+      }
       is_trip_public: { Args: { trip_uuid: string }; Returns: boolean }
+      list_my_trip_invitations: {
+        Args: never
+        Returns: {
+          created_at: string
+          end_date: string
+          id: string
+          invited_by_username: string
+          role: string
+          start_date: string
+          trip_id: string
+          trip_title: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

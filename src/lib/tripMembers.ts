@@ -6,7 +6,8 @@
  * database results into typed values and `TripMemberError`s for the UI.
  *
  * Rules (see supabase/migrations/*_trip_members_invite_rules.sql):
- * - Only the trip owner can add, remove or change the role of members.
+ * - People join by accepting an invitation (see tripInvitations.ts, #58).
+ * - Only the trip owner can remove members or change their role.
  * - Owners can grant only 'editor' or 'viewer'.
  * - Any non-owner member can leave a trip. The owner cannot leave or be removed.
  */
@@ -33,6 +34,8 @@ export interface ProfileSummary {
 export type TripMemberErrorCode =
   | 'USER_NOT_FOUND'
   | 'ALREADY_MEMBER'
+  | 'ALREADY_INVITED'
+  | 'INVITATION_GONE'
   | 'CANNOT_ADD_SELF'
   | 'NO_PERMISSION'
   | 'OWNER_CANNOT_LEAVE'
@@ -56,7 +59,7 @@ function toTripRole(role: string): TripRole {
 }
 
 /** Maps a PostgREST/Postgres error to a TripMemberError. */
-function toMemberError(error: { code?: string; message?: string }): TripMemberError {
+export function toMemberError(error: { code?: string; message?: string }): TripMemberError {
   if (error.code === '23505') return new TripMemberError('ALREADY_MEMBER', error.message);
   // 42501 = RLS violation on insert/update
   if (error.code === '42501') return new TripMemberError('NO_PERMISSION', error.message);
@@ -66,7 +69,7 @@ function toMemberError(error: { code?: string; message?: string }): TripMemberEr
   return new TripMemberError('UNKNOWN', error.message);
 }
 
-async function requireUserId(): Promise<string> {
+export async function requireUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new TripMemberError('NO_PERMISSION', 'Not signed in');
   return data.user.id;
@@ -125,34 +128,6 @@ export async function findProfileByUsername(username: string): Promise<ProfileSu
 
   if (error) throw toMemberError(error);
   return data ? { id: data.id, username: data.username, avatarUrl: data.avatar_url } : null;
-}
-
-/** Owner only. Adds a user to the trip by username. */
-export async function addTripMember(
-  tripId: string,
-  username: string,
-  role: AssignableTripRole
-): Promise<TripMember> {
-  const [userId, profile] = await Promise.all([requireUserId(), findProfileByUsername(username)]);
-
-  if (!profile) throw new TripMemberError('USER_NOT_FOUND');
-  if (profile.id === userId) throw new TripMemberError('CANNOT_ADD_SELF');
-
-  const { data, error } = await supabase
-    .from('trip_members')
-    .insert({ trip_id: tripId, user_id: profile.id, role })
-    .select('created_at')
-    .single();
-
-  if (error) throw toMemberError(error);
-
-  return {
-    userId: profile.id,
-    role,
-    username: profile.username,
-    avatarUrl: profile.avatarUrl,
-    joinedAt: data.created_at,
-  };
 }
 
 /** Owner only. Changes a member's role to editor or viewer. */

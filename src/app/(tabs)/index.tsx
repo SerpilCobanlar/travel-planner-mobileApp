@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import TripCard from '@/components/TripCard';
@@ -10,6 +10,9 @@ import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { TripListItem, useTrips } from '@/lib/queries/trips';
+import { memberErrorKey, useReceivedInvitations, useRespondToInvitation } from '@/lib/queries/members';
+import { InvitationCard } from '@/components/InvitationCard';
+import type { ReceivedInvitation } from '@/lib/tripInvitations';
 
 export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState<'my_trips' | 'public_trips'>('my_trips');
@@ -24,6 +27,54 @@ export default function HomeScreen() {
   const loading = tripsQuery.isPending;
   const error = tripsQuery.error ? tripsQuery.error.message : null;
   useRefreshOnFocus(tripsQuery.refetch);
+
+  // Trip invitations waiting for my answer (#58), shown above My Trips.
+  const isMyTrips = activeTab === 'my_trips';
+  const invitationsQuery = useReceivedInvitations(!!user && isMyTrips);
+  const invitations = isMyTrips ? (invitationsQuery.data ?? []) : [];
+  const respond = useRespondToInvitation();
+  useRefreshOnFocus(invitationsQuery.refetch);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await Promise.all([tripsQuery.refetch(), isMyTrips ? invitationsQuery.refetch() : null]);
+    setRefreshing(false);
+  };
+
+  const answer = (invitation: ReceivedInvitation, accept: boolean) =>
+    respond.mutate(
+      { invitationId: invitation.id, accept },
+      { onError: (err) => Alert.alert(t('auth.error'), t(memberErrorKey(err))) }
+    );
+
+  const confirmDecline = (invitation: ReceivedInvitation) =>
+    Alert.alert(
+      t('members.declineConfirmTitle'),
+      t('members.declineConfirmMessage').replace('{trip}', invitation.tripTitle),
+      [
+        { text: t('trip.cancel'), style: 'cancel' },
+        { text: t('members.decline'), style: 'destructive', onPress: () => answer(invitation, false) },
+      ]
+    );
+
+  const renderInvitations = () =>
+    invitations.length > 0 ? (
+      <View style={styles.invitations}>
+        <ThemedText type="smallBold" style={styles.invitationsTitle}>
+          {t('members.invitationsTitle')} ({invitations.length})
+        </ThemedText>
+        {invitations.map((invitation) => (
+          <InvitationCard
+            key={invitation.id}
+            invitation={invitation}
+            busy={respond.isPending && respond.variables?.invitationId === invitation.id}
+            onAccept={() => answer(invitation, true)}
+            onDecline={() => confirmDecline(invitation)}
+          />
+        ))}
+      </View>
+    ) : null;
 
   // Shared trips (someone else's) show "@owner"; my own trips don't.
   const renderTrip = ({ item }: { item: TripListItem }) => (
@@ -105,7 +156,11 @@ export default function HomeScreen() {
             contentContainerStyle={
               trips.length === 0 ? styles.emptyListContent : styles.listContent
             }
+            ListHeaderComponent={renderInvitations()}
             ListEmptyComponent={renderEmptyComponent}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[theme.primary]} tintColor={theme.primary} />
+            }
             showsVerticalScrollIndicator={false}
           />
         )}
@@ -157,6 +212,12 @@ const styles = StyleSheet.create({
   },
   emptyListContent: {
     flexGrow: 1,
+  },
+  invitations: {
+    marginBottom: 8,
+  },
+  invitationsTitle: {
+    marginBottom: 8,
   },
   emptyContainer: {
     flex: 1,
