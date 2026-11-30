@@ -13,12 +13,19 @@ import { useMyTripRole } from '@/lib/queries/trips';
 import {
   memberErrorKey,
   useRemoveTripMember,
+  useSentInvitations,
   useTripMembers,
+  useUpdateInvitationRole,
   useUpdateTripMemberRole,
+  useWithdrawInvitation,
 } from '@/lib/queries/members';
 import type { TripMember, TripRole } from '@/lib/tripMembers';
+import type { SentInvitation } from '@/lib/tripInvitations';
 
-/** Trip members and their roles (#17). Owner can change roles and remove members; others read only. */
+/**
+ * Trip members and their roles (#17). Owner can change roles and remove members,
+ * and sees pending invitations (change role, withdraw, #58); others read only.
+ */
 export default function TripMembersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -30,10 +37,15 @@ export default function TripMembersScreen() {
   const roleQuery = useMyTripRole(id, user?.id);
   const updateRole = useUpdateTripMemberRole(id);
   const removeMember = useRemoveTripMember(id);
-  useRefreshOnFocus(membersQuery.refetch);
-
   const isOwner = roleQuery.data === 'owner';
+  const invitationsQuery = useSentInvitations(isOwner ? id : undefined);
+  const updateInvitationRole = useUpdateInvitationRole(id);
+  const withdrawInvitation = useWithdrawInvitation(id);
+  useRefreshOnFocus(membersQuery.refetch);
+  useRefreshOnFocus(invitationsQuery.refetch);
+
   const members = membersQuery.data ?? [];
+  const invitations = invitationsQuery.data ?? [];
 
   const roleLabel = (role: TripRole) =>
     role === 'owner' ? t('members.roleOwner') : role === 'editor' ? t('members.roleEditor') : t('members.roleViewer');
@@ -58,6 +70,60 @@ export default function TripMembersScreen() {
           onPress: () => removeMember.mutate(member.userId, { onError: showError }),
         },
       ]
+    );
+  };
+
+  const toggleInvitationRole = (invitation: SentInvitation) => {
+    const role = invitation.role === 'editor' ? 'viewer' : 'editor';
+    updateInvitationRole.mutate({ invitationId: invitation.id, role }, { onError: showError });
+  };
+
+  const confirmWithdraw = (invitation: SentInvitation) => {
+    Alert.alert(
+      t('members.withdrawConfirmTitle'),
+      t('members.withdrawConfirmMessage').replace('{username}', invitation.username),
+      [
+        { text: t('trip.cancel'), style: 'cancel' },
+        {
+          text: t('members.withdraw'),
+          style: 'destructive',
+          onPress: () => withdrawInvitation.mutate(invitation.id, { onError: showError }),
+        },
+      ]
+    );
+  };
+
+  const renderInvitation = (invitation: SentInvitation) => {
+    const busy =
+      (updateInvitationRole.isPending && updateInvitationRole.variables?.invitationId === invitation.id) ||
+      (withdrawInvitation.isPending && withdrawInvitation.variables === invitation.id);
+
+    return (
+      <Card key={invitation.id} style={styles.row}>
+        <View style={styles.rowMain}>
+          <ThemedText type="smallBold" numberOfLines={1}>
+            @{invitation.username}
+          </ThemedText>
+          <TouchableOpacity
+            disabled={busy}
+            onPress={() => toggleInvitationRole(invitation)}
+            accessibilityHint={t('members.changeRoleHint')}
+            style={[styles.roleChip, { backgroundColor: theme.backgroundSelected }]}
+          >
+            <ThemedText type="small">{`${roleLabel(invitation.role)}  ⇄`}</ThemedText>
+          </TouchableOpacity>
+        </View>
+
+        {busy ? (
+          <ActivityIndicator size="small" color={theme.primary} />
+        ) : (
+          <TouchableOpacity onPress={() => confirmWithdraw(invitation)} hitSlop={8}>
+            <ThemedText type="smallBold" themeColor="error">
+              {t('members.withdraw')}
+            </ThemedText>
+          </TouchableOpacity>
+        )}
+      </Card>
     );
   };
 
@@ -132,12 +198,23 @@ export default function TripMembersScreen() {
           }
           ListFooterComponent={
             isOwner ? (
-              <Button
-                title={t('members.inviteButton')}
-                onPress={() => router.push(`/trips/${id}/members/invite`)}
-                icon="person.fill"
-                style={styles.inviteButton}
-              />
+              <>
+                {invitations.length > 0 && (
+                  <View style={styles.pendingSection}>
+                    <ThemedText type="smallBold">{t('members.pendingTitle')}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+                      {t('members.pendingHint')}
+                    </ThemedText>
+                    {invitations.map(renderInvitation)}
+                  </View>
+                )}
+                <Button
+                  title={t('members.inviteButton')}
+                  onPress={() => router.push(`/trips/${id}/members/invite`)}
+                  icon="person.fill"
+                  style={styles.inviteButton}
+                />
+              </>
             ) : null
           }
         />
@@ -178,5 +255,9 @@ const styles = StyleSheet.create({
   },
   inviteButton: {
     marginTop: 8,
+  },
+  pendingSection: {
+    marginTop: 16,
+    gap: 2,
   },
 });
