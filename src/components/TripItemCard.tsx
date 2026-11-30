@@ -6,6 +6,7 @@ import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { formatTimeRange } from '@/lib/date';
+import { readPlace } from '@/lib/validation/tripItem';
 
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
 
@@ -15,9 +16,21 @@ interface TripItemCardProps {
   onEdit?: (item: TripItem) => void;
   onDelete?: (item: TripItem) => void;
   onShowMap?: (item: TripItem) => void;
+  /** "Move" action (to another day); shown to editors only. */
+  onMove?: (item: TripItem) => void;
+  /** Rendered at the top right, e.g. a drag handle for reordering. */
+  dragHandle?: React.ReactNode;
 }
 
-export default function TripItemCard({ item, canEdit, onEdit, onDelete, onShowMap }: TripItemCardProps) {
+export default function TripItemCard({
+  item,
+  canEdit,
+  onEdit,
+  onDelete,
+  onShowMap,
+  onMove,
+  dragHandle,
+}: TripItemCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -61,6 +74,7 @@ export default function TripItemCard({ item, canEdit, onEdit, onDelete, onShowMa
             </ThemedText>
           </View>
         </View>
+        {dragHandle}
       </View>
 
       <View style={styles.titleRow}>
@@ -87,8 +101,8 @@ export default function TripItemCard({ item, canEdit, onEdit, onDelete, onShowMa
           <View style={styles.footerLeft}>
             {item.latitude !== null && item.longitude !== null && (
               <View style={[styles.badge, { backgroundColor: theme.primary + '10' }]}>
-                <ThemedText style={[styles.badgeText, { color: theme.primary }]}>
-                  📍 {t('item.locationAdded')}
+                <ThemedText style={[styles.badgeText, { color: theme.primary }]} numberOfLines={1}>
+                  📍 {readPlace(item.details)?.name ?? t('item.locationAdded')}
                 </ThemedText>
               </View>
             )}
@@ -103,6 +117,12 @@ export default function TripItemCard({ item, canEdit, onEdit, onDelete, onShowMa
 
             {canEdit && (
               <>
+                {onMove && (
+                  <TouchableOpacity onPress={() => onMove(item)} style={styles.actionButton}>
+                    <ThemedText style={styles.actionText}>{t('item.move')}</ThemedText>
+                  </TouchableOpacity>
+                )}
+
                 <TouchableOpacity onPress={() => onEdit && onEdit(item)} style={styles.actionButton}>
                   <ThemedText style={styles.actionText}>{t('item.edit')}</ThemedText>
                 </TouchableOpacity>
@@ -182,6 +202,7 @@ const styles = StyleSheet.create({
   },
   footerLeft: {
     marginRight: 8,
+    flexShrink: 1,
   },
   titleRow: {
     flexDirection: 'row',

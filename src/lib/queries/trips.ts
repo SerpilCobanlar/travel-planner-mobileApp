@@ -8,6 +8,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { getMyTripRole, TripRole } from '@/lib/tripMembers';
+import { orderTripItems } from '@/lib/planOrder';
 import type { Database } from '@/types/database.types';
 
 export type Trip = Database['public']['Tables']['trips']['Row'];
@@ -38,20 +39,33 @@ export class NoRowsAffectedError extends Error {
 
 // ---------- Fetchers ----------
 
-async function fetchTrips(kind: TripListKind, userId: string | undefined): Promise<Trip[]> {
-  let query = supabase.from('trips').select('*');
+/** A trip row plus its owner's username (for "@owner" on shared/public trip cards). */
+export type TripListItem = Trip & { ownerUsername: string | null };
+
+async function fetchTrips(kind: TripListKind, userId: string | undefined): Promise<TripListItem[]> {
+  const ownerSelect = 'owner:profiles!trips_owner_id_fkey(username)';
 
   if (kind === 'mine') {
     if (!userId) return [];
-    query = query.eq('owner_id', userId);
-  } else {
-    query = query.eq('is_public', true);
-    if (userId) query = query.neq('owner_id', userId);
+    // Every trip I'm a member of. The owner is a member too (handle_new_trip_owner),
+    // so this covers my own trips and trips shared with me (#17).
+    const { data, error } = await supabase
+      .from('trips')
+      .select(`*, ${ownerSelect}, trip_members!inner(user_id)`)
+      .eq('trip_members.user_id', userId)
+      .order('start_date', { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map(({ owner, trip_members: _members, ...trip }) => ({
+      ...trip,
+      ownerUsername: owner?.username ?? null,
+    }));
   }
 
+  let query = supabase.from('trips').select(`*, ${ownerSelect}`).eq('is_public', true);
+  if (userId) query = query.neq('owner_id', userId);
   const { data, error } = await query.order('start_date', { ascending: true });
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(({ owner, ...trip }) => ({ ...trip, ownerUsername: owner?.username ?? null }));
 }
 
 async function fetchTrip(tripId: string): Promise<Trip> {
@@ -70,16 +84,15 @@ async function fetchTripDays(tripId: string): Promise<TripDay[]> {
   return data ?? [];
 }
 
-/** All plans of a trip, timed ones first, then by manual order. Screens filter by day. */
+/** All plans of a trip in day order (see `planOrder.ts`, #15). Screens filter by day. */
 async function fetchTripItems(tripId: string): Promise<TripItem[]> {
   const { data, error } = await supabase
     .from('trip_items')
     .select('*')
     .eq('trip_id', tripId)
-    .order('start_at', { ascending: true, nullsFirst: false })
     .order('sort_order', { ascending: true });
   if (error) throw error;
-  return data ?? [];
+  return orderTripItems(data ?? []);
 }
 
 // ---------- Queries ----------
