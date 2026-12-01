@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, ThemeProvider, Stack, useNavigationContainerRef } from 'expo-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queries/client';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,7 +12,9 @@ import { AppLoader } from '@/components/ui/AppLoader';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/localization';
 import { listenForRecoveryLinks } from '@/lib/recoveryLink';
+import { initSentry, navigationIntegration, Sentry, setSentryUser } from '@/lib/sentry';
 
+initSentry();
 SplashScreen.preventAutoHideAsync();
 // Password reset links can arrive before any screen mounts (#52).
 listenForRecoveryLinks();
@@ -27,6 +29,7 @@ function RootLayoutNav() {
   // Never show one account's cached trips to the next account.
   useEffect(() => {
     if (!userId) queryClient.clear();
+    setSentryUser(userId);
   }, [userId]);
 
   if (isLoading || !isReady) {
@@ -74,7 +77,13 @@ function RootLayoutNav() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
+  // Lets Sentry name screens after routes (#36).
+  const navigationRef = useNavigationContainerRef();
+  useEffect(() => {
+    if (navigationRef) navigationIntegration.registerNavigationContainer(navigationRef);
+  }, [navigationRef]);
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <QueryClientProvider client={queryClient}>
@@ -87,6 +96,8 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default Sentry.wrap(RootLayout);
 
 const styles = StyleSheet.create({
   root: {
