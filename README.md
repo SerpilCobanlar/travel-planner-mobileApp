@@ -1,4 +1,4 @@
-# Travel Planner
+# Tripath
 
 Arkadaş gruplarıyla geziyi harita üzerinde gün gün birlikte planlamaya yarayan mobil uygulama. Trip oluşturulunca günler otomatik açılır; her güne konaklama, ulaşım, yemek, aktivite gibi planlar (saat, maliyet, konum) eklenir ve günün planları haritada rota olarak gösterilir.
 

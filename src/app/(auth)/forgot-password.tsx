@@ -40,7 +40,7 @@ export default function ForgotPasswordScreen() {
   const submit = handleSubmit(async ({ email }) => {
     setServerError(null);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      // Must match Supabase Auth > Redirect URLs (travelplannermobileapp://** is allowed).
+      // Must match Supabase Auth > Redirect URLs (tripath://** is allowed).
       redirectTo: Linking.createURL('/reset-password'),
     });
 
@@ -62,7 +62,7 @@ export default function ForgotPasswordScreen() {
   return (
     <Screen scrollable safeArea style={styles.container}>
       <View style={styles.header}>
-        <ThemedText type="title" themeColor="primary">Travel Planner</ThemedText>
+        <ThemedText type="title" themeColor="primary">Tripath</ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.subtitle}>
           {t('auth.forgotTitle')}
         </ThemedText>

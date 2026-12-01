@@ -68,7 +68,7 @@ export default function LoginScreen() {
     <Screen scrollable safeArea style={styles.container}>
       <View>
         <View style={styles.header}>
-          <ThemedText type="title" themeColor="primary">Travel Planner</ThemedText>
+          <ThemedText type="title" themeColor="primary">Tripath</ThemedText>
           <ThemedText type="default" themeColor="textSecondary" style={styles.subtitle}>
             {t('auth.login')}
           </ThemedText>

@@ -69,7 +69,7 @@ export default function RegisterScreen() {
       password,
       options: {
         // Opens the app's login screen after confirmation. This URL must be in
-        // Supabase Auth > URL Configuration > Redirect URLs (travelplannermobileapp://**),
+        // Supabase Auth > URL Configuration > Redirect URLs (tripath://**),
         // otherwise Supabase falls back to the Site URL (a blank page on the phone).
         emailRedirectTo: Linking.createURL('/login', { queryParams: { verified: '1' } }),
         data: {
@@ -129,7 +129,7 @@ export default function RegisterScreen() {
         style={styles.container}
       >
         <View style={styles.header}>
-          <ThemedText type="title" themeColor="primary">Travel Planner</ThemedText>
+          <ThemedText type="title" themeColor="primary">Tripath</ThemedText>
           <ThemedText type="default" themeColor="textSecondary" style={styles.subtitle}>
             {t('auth.register')}
           </ThemedText>

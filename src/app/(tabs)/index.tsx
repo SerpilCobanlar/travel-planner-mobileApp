@@ -102,7 +102,7 @@ export default function HomeScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <ThemedText style={styles.headerTitle} type="title">
-            Travel Planner
+            Tripath
           </ThemedText>
           {user && (
             <Button
