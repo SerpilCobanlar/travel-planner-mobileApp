@@ -1,7 +1,7 @@
 /**
  * Password reset links (#52).
  *
- * The email link opens `travelplannermobileapp://reset-password#access_token=…`.
+ * The email link opens `tripath://reset-password#access_token=…`.
  * Expo Router navigates to /reset-password on its own, but by the time that
  * screen mounts the URL event has already fired, so the screen can't read the
  * tokens itself. This module listens from app start instead (imported by the
