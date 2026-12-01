@@ -36,7 +36,14 @@
       ],
       "@rnmapbox/maps",
       "expo-location",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "@sentry/react-native",
+        {
+          "organization": "wayfellow",
+          "project": "travel-planner-mobileapp"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
