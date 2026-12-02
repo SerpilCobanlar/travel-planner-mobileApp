@@ -100,8 +100,9 @@ yapılır. Önce iskelet (görsel dil, gezinme), sonra özellikler, en son cilal
 | 23 | #89 | Boş ekranlar ve ilk açılış tanıtımı | Orta |
 | 24 | #90 | Cilalama | Orta |
 
-**Paralel çalışma:** #69, #75, #82, #84, #85 ve #87 başka bir işe bağlı
-değil. Biri bir işe odaklanırken diğeri bunlardan birini alabilir. Aynı
+**Paralel çalışma:** #69, #75, #84, #85 ve #87 başka bir işe bağlı
+değil. #82 yalnızca alan adına (#65) bağlı, geçici çözümle önce de yapılabilir.
+Biri bir işe odaklanırken diğeri bunlardan birini alabilir. Aynı
 dosyalara dokunan işler (#67-#68, #71-#72) aynı anda yapılmamalı.
 
 ---
@@ -131,6 +132,7 @@ graph LR
   75 --> 83[83 Çevrimdışı]
   76 --> 83
   79 --> 83
+  65[65 Alan adı] --> 82[82 Davet bağlantısı]
   68 --> 86[86 Profil]
   76 --> 91[91 Bildirimler]
   86 --> 91
@@ -155,8 +157,9 @@ graph LR
 - Alt sekmeler: **Gezilerim · Keşfet · Blog**. Yan menü kullanılmaz: alt
   kısma tek elle ulaşılır, sekmeler görünür kalır, kullanıcılar onları daha
   kolay keşfeder.
-- Gezi sayfası sekmeli: **Plan · Harita · Fikirler · Rezervasyonlar · Liste ·
-  Üyeler**.
+- Gezi sayfası sekmeli: **Plan · Harita · Fikirler · Rezervasyonlar · Liste**.
+- **Üyeler** sekme değil, başlıkta sağ üstte bir simge. Diğer sekmeler kadar
+  sık açılmıyor, böylece sekme çubuğu sadeleşir.
 
 ### #69 Canlı güncelleme
 
@@ -304,6 +307,13 @@ graph LR
 - Kullanıcı adıyla davetin yanında bir bağlantıyla davet. Bağlantıya dokunan
   kişi, uygulama yüklüyse daveti görür, değilse mağazaya yönlendirilir.
 - Bağlantının bir rolü, süresi ve iptali vardır.
+- **Alan adına bağımlı (#65).** Bağlantıya dokununca uygulamanın doğrudan
+  açılması (Android App Links) için alan adının kökünde
+  `/.well-known/assetlinks.json` gerekir. GitHub Pages proje adresinde kök
+  bizim olmadığı için bu mümkün değil.
+- #65'ten önce yapılırsa geçici çözüm: `tripath://` bağlantısı ve GitHub
+  Pages'te "Uygulamada aç / Mağazaya git" yönlendirme sayfası. Bağlantının
+  WhatsApp'ta tıklanabilir görünmesi için https sayfası şart.
 
 ### #83 Çevrimdışı okuma
 
@@ -451,8 +461,20 @@ güncellenmeli:
 
 ## 11. Çalışma şekli
 
-- Her issue kendi dalında yapılır. Serpil Android dev build'de test eder,
-  ardından PR açılır. Erdem inceler ve birleştirir.
+- **İş bölümü:** İkimiz de geliştirme yapıyoruz. İşi alan kişi kendi dalında
+  yapar ve telefonda test eder, PR'ı açar. Diğeri inceler ve onaylar.
+- Her aşamanın başında kimin neyi alacağı issue'lara atanarak belirlenir.
+- **Native paketler toplu eklenir:** Yeni bir native paket yeni bir dev build
+  gerektirir. Her aşamanın başında o aşamada gerekecek native paketler tek
+  PR'da eklenir ve tek dev build alınır. Böylece ikimiz de defalarca APK
+  kurmayız.
+  - Aşama 4: `expo-document-picker`, `expo-image-picker`,
+    `expo-image-manipulator` (#75), `expo-calendar` (#80), `expo-print`,
+    `expo-sharing` (#81), `expo-file-system` (#83).
+  - Aşama 5: Google ile giriş paketi (#85, yönteme göre), `expo-haptics` (#90).
+  - Aşama 7: `expo-notifications` (#91).
+  - Bekleyen Expo güncellemesi (57.0.14 → 57.0.34 ve 16 paket,
+    `npx expo install --check`) ilk toplu build'e girer.
 - **Kritik iyileştirmeler:** Yolda fark edilen önemli bir sorun `kritik`
   etiketiyle, ilgili aşamaya issue olarak eklenir.
 - **Aşama sonu gözden geçirme:** Her aşamanın sonunda ikimiz uygulamayı baştan
