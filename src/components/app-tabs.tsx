@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/localization';
 
+// Profile is not a tab; it opens from the avatar at the top right (#68).
 // Icons: `sf` = SF Symbol on iOS, `md` = Material Symbol on Android.
 export default function AppTabs() {
   const theme = useTheme();
@@ -25,11 +26,6 @@ export default function AppTabs() {
       <NativeTabs.Trigger name="blog">
         <NativeTabs.Trigger.Label>{t('tabs.blog')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="doc.text.image" md="article" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>{t('tabs.profile')}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="person.fill" md="person" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

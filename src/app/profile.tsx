@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View, useColorScheme } from 'react-native';
+import { StyleSheet, View, useColorScheme } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
+import { Stack } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/Button';
@@ -34,7 +36,7 @@ export default function ProfileScreen() {
     if (error) {
       console.error('DELETE_ACCOUNT_ERROR', error);
       setIsDeleting(false);
-      Alert.alert(t('auth.error'), t('profile.deleteAccountError'));
+      showDialog(t('auth.error'), t('profile.deleteAccountError'));
       return;
     }
     // The user no longer exists on the server; just clear the local session.
@@ -42,7 +44,7 @@ export default function ProfileScreen() {
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(t('profile.deleteAccountTitle'), t('profile.deleteAccountMessage'), [
+    showDialog(t('profile.deleteAccountTitle'), t('profile.deleteAccountMessage'), [
       { text: t('trip.cancel'), style: 'cancel' },
       { text: t('profile.deleteAccountConfirm'), style: 'destructive', onPress: deleteAccount },
     ]);
@@ -54,12 +56,9 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen scrollable safeArea>
-      <View style={styles.header}>
-        <ThemedText style={styles.headerTitle} type="title">
-          {t('profile.title')}
-        </ThemedText>
-      </View>
+    <Screen scrollable safeArea="bottom">
+      {/* Opened from the avatar on the main tabs (#68), so it has a back button. */}
+      <Stack.Screen options={{ title: t('profile.title') }} />
 
       <Card style={styles.infoCard}>
         <ThemedText type="smallBold" themeColor="textSecondary">
@@ -156,14 +155,8 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    marginBottom: 20,
-    marginTop: 10,
-  },
-  headerTitle: {
-    marginBottom: 10,
-  },
   infoCard: {
+    marginTop: 8,
     marginBottom: 24,
   },
   infoText: {

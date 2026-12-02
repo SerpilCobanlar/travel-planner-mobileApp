@@ -1,27 +1,31 @@
 import React from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { View, StyleSheet, FlatList, ActivityIndicator, Pressable } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
+import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useAuth } from '@/context/AuthContext';
 import { formatDayRange } from '@/lib/date';
-import {
-  NoRowsAffectedError,
-  useDeleteTrip,
-  useMyTripRole,
-  useTrip,
-  useTripDays,
-  useTripItems,
-} from '@/lib/queries/trips';
-import { memberErrorKey, useLeaveTrip, useTripMembers } from '@/lib/queries/members';
+import { useMyTripRole, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
 import TripDayCard from '@/components/TripDayCard';
-import { Button } from '@/components/ui/Button';
+import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
+import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
 
+// Members open from the header instead of a tab: they're needed less often.
+type TripTab = 'plan' | 'map' | 'ideas' | 'reservations' | 'list';
+// Visitors of a public trip only see its plan and map; the rest is for members.
+const PUBLIC_TABS: readonly TripTab[] = ['plan', 'map'];
+
+/**
+ * Trip screen (#68): a short summary on top and tabs for the trip's parts.
+ * Members and editing are icons in the header.
+ * The selected tab is kept in the `tab` URL param so links can open a tab.
+ */
 export default function TripDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
@@ -31,151 +35,58 @@ export default function TripDetailScreen() {
   const daysQuery = useTripDays(id);
   const itemsQuery = useTripItems(id);
   const roleQuery = useMyTripRole(id, user?.id);
-  const deleteTrip = useDeleteTrip();
-  const leaveTrip = useLeaveTrip(id);
-  const membersQuery = useTripMembers(roleQuery.data ? id : undefined);
 
   const trip = tripQuery.data ?? null;
   const days = daysQuery.data ?? [];
   const allItems = itemsQuery.data ?? [];
   const role = roleQuery.data ?? null;
+  const canEdit = role === 'owner' || role === 'editor';
   const loading = tripQuery.isPending || daysQuery.isPending;
   const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('trip.fetchError') : null;
-  const isDeleting = deleteTrip.isPending;
 
   useRefreshOnFocus(() => Promise.all([tripQuery.refetch(), daysQuery.refetch(), itemsQuery.refetch()]));
 
-  const renderHeader = () => {
-    if (!trip) return null;
-    const isPublicText = trip.is_public ? t('trip.isPublic') : t('trip.isPrivate');
-    const badgeColor = trip.is_public ? theme.primary : theme.textSecondary;
+  const tabs: TripTabItem<TripTab>[] = (
+    [
+      { key: 'plan', label: t('tripTabs.plan'), icon: 'calendar.day.timeline.left' },
+      { key: 'map', label: t('tripTabs.map'), icon: 'map' },
+      { key: 'ideas', label: t('tripTabs.ideas'), icon: 'lightbulb' },
+      { key: 'reservations', label: t('tripTabs.reservations'), icon: 'ticket' },
+      { key: 'list', label: t('tripTabs.list'), icon: 'checklist' },
+    ] satisfies TripTabItem<TripTab>[]
+  ).filter((item) => role !== null || PUBLIC_TABS.includes(item.key));
 
-    return (
-      <View style={styles.headerContainer}>
-        <View style={styles.titleRow}>
-          <ThemedText style={styles.title} type="title">
-            {trip.title}
-          </ThemedText>
-          <View style={[styles.badge, { borderColor: badgeColor }]}>
-            <ThemedText style={[styles.badgeText, { color: badgeColor }]}>{isPublicText}</ThemedText>
-          </View>
-        </View>
+  const selected: TripTab = tabs.some((item) => item.key === tab) ? (tab as TripTab) : 'plan';
+  const selectTab = (key: TripTab) => router.setParams({ tab: key });
 
-        {trip.description && (
-          <ThemedText style={styles.description} type="default" themeColor="textSecondary">
-            {trip.description}
-          </ThemedText>
-        )}
-
-        <ThemedText style={styles.dateRow} type="default" themeColor="textSecondary">
-          {formatDayRange(trip.start_date, trip.end_date)}
-        </ThemedText>
-
-        <ThemedText style={styles.dailyPlanTitle} type="subtitle">
-          {t('trip.dailyPlan')}
-        </ThemedText>
-
-        {(role === 'owner' || role === 'editor') && (
-          <View style={styles.actionsContainer}>
-            <Button
-              title={t('trip.editTrip')}
-              onPress={() => router.push(`/trips/${id}/edit`)}
-              style={styles.actionButton}
-              variant="outline"
-              icon="pencil"
-            />
-            {role === 'owner' && (
-              <Button
-                title={isDeleting ? t('common.loading') : t('trip.deleteTrip')}
-                onPress={handleDelete}
-                disabled={isDeleting}
-                style={[styles.actionButton, styles.deleteButton]}
-                textStyle={styles.deleteButtonText}
-                variant="outline"
-                icon="trash"
-              />
+  // Any member can see who's on the trip; inviting/managing happens there (owner).
+  const headerRight =
+    role !== null
+      ? () => (
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push(`/trips/${id}/members`)}
+              accessibilityRole="button"
+              accessibilityLabel={t('tripTabs.members')}
+              hitSlop={8}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <IconSymbol name="person.2.fill" size={24} color={theme.primary} />
+            </Pressable>
+            {canEdit && (
+              <Pressable
+                onPress={() => router.push(`/trips/${id}/edit`)}
+                accessibilityRole="button"
+                accessibilityLabel={t('tripTabs.edit')}
+                hitSlop={8}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <IconSymbol name="pencil" size={22} color={theme.primary} />
+              </Pressable>
             )}
           </View>
-        )}
-
-        {/* Any member can see who's on the trip; inviting/managing happens on that screen (owner). */}
-        {role !== null && (
-          <Button
-            title={t('members.membersButton').replace('{count}', String(membersQuery.data?.length ?? '…'))}
-            onPress={() => router.push(`/trips/${id}/members`)}
-            style={styles.memberButton}
-            variant="outline"
-            icon="person.fill"
-          />
-        )}
-
-        {/* Editors and viewers can leave; the owner can't (protect_trip_owner trigger). */}
-        {(role === 'editor' || role === 'viewer') && (
-          <Button
-            title={leaveTrip.isPending ? t('common.loading') : t('members.leave')}
-            onPress={handleLeave}
-            disabled={leaveTrip.isPending}
-            style={[styles.memberButton, styles.deleteButton]}
-            textStyle={styles.deleteButtonText}
-            variant="outline"
-            icon="rectangle.portrait.and.arrow.right"
-          />
-        )}
-      </View>
-    );
-  };
-
-  const handleLeave = () => {
-    Alert.alert(t('members.leaveConfirmTitle'), t('members.leaveConfirmMessage'), [
-      { text: t('trip.cancel'), style: 'cancel' },
-      {
-        text: t('members.leave'),
-        style: 'destructive',
-        onPress: () =>
-          leaveTrip.mutate(undefined, {
-            onSuccess: () => {
-              router.dismissAll();
-              router.replace('/(tabs)');
-            },
-            onError: (err) => {
-              console.error('LEAVE_TRIP_ERROR', err);
-              Alert.alert(t('auth.error'), t(memberErrorKey(err)));
-            },
-          }),
-      },
-    ]);
-  };
-
-  const handleDelete = () => {
-    Alert.alert(
-      t('trip.deleteConfirmTitle'),
-      t('trip.deleteConfirmMessage'),
-      [
-        { text: t('trip.cancel'), style: 'cancel' },
-        {
-          text: t('trip.delete'),
-          style: 'destructive',
-          onPress: () => {
-            if (isDeleting || !id) return;
-            deleteTrip.mutate(id, {
-              onSuccess: () => {
-                router.dismissAll();
-                router.replace('/(tabs)');
-              },
-              onError: (err) => {
-                if (err instanceof NoRowsAffectedError) {
-                  Alert.alert(t('auth.error'), t('common.noPermission'));
-                } else {
-                  console.error('DELETE_TRIP_ERROR', err);
-                  Alert.alert(t('auth.error'), t('trip.deleteError'));
-                }
-              },
-            });
-          }
-        }
-      ]
-    );
-  };
+        )
+      : undefined;
 
   if (loading && !trip) {
     return (
@@ -201,23 +112,70 @@ export default function TripDetailScreen() {
     );
   }
 
+  const badgeColor = trip.is_public ? theme.primary : theme.textSecondary;
+
+  const renderPlan = () => (
+    <FlatList
+      data={days}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => (
+        <TripDayCard
+          day={item}
+          items={allItems.filter((i) => i.trip_day_id === item.id)}
+          onPress={() => router.push(`/trips/${id}/days/${item.id}`)}
+        />
+      )}
+      ListHeaderComponent={
+        trip.description ? (
+          <ThemedText style={styles.description} themeColor="textSecondary">
+            {trip.description}
+          </ThemedText>
+        ) : null
+      }
+      contentContainerStyle={styles.listContent}
+      showsVerticalScrollIndicator={false}
+    />
+  );
+
+  const renderTab = () => {
+    switch (selected) {
+      case 'plan':
+        return renderPlan();
+      case 'map':
+        return <ComingSoonPanel icon="map" title={t('tripTabs.mapTitle')} text={t('tripTabs.mapText')} />;
+      case 'ideas':
+        return <ComingSoonPanel icon="lightbulb" title={t('tripTabs.ideasTitle')} text={t('tripTabs.ideasText')} />;
+      case 'reservations':
+        return (
+          <ComingSoonPanel
+            icon="ticket"
+            title={t('tripTabs.reservationsTitle')}
+            text={t('tripTabs.reservationsText')}
+          />
+        );
+      case 'list':
+        return <ComingSoonPanel icon="checklist" title={t('tripTabs.listTitle')} text={t('tripTabs.listText')} />;
+    }
+  };
+
   return (
     <Screen safeArea="bottom" padded={false}>
-      <Stack.Screen options={{ title: trip.title || t('trip.details') }} />
-      <FlatList
-        data={days}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <TripDayCard
-            day={item}
-            items={allItems.filter((i) => i.trip_day_id === item.id)}
-            onPress={() => router.push(`/trips/${id}/days/${item.id}`)}
-          />
-        )}
-        ListHeaderComponent={renderHeader}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
+      <Stack.Screen options={{ title: trip.title || t('trip.details'), headerRight }} />
+
+      <View style={styles.summary}>
+        <ThemedText type="smallBold" themeColor="textSecondary">
+          {formatDayRange(trip.start_date, trip.end_date)}
+        </ThemedText>
+        <View style={[styles.badge, { borderColor: badgeColor }]}>
+          <ThemedText style={[styles.badgeText, { color: badgeColor }]}>
+            {trip.is_public ? t('trip.isPublic') : t('trip.isPrivate')}
+          </ThemedText>
+        </View>
+      </View>
+
+      <TripTabBar tabs={tabs} selected={selected} onSelect={selectTab} />
+
+      <View style={styles.body}>{renderTab()}</View>
     </Screen>
   );
 }
@@ -229,67 +187,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  listContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  headerContainer: {
-    marginBottom: 20,
-  },
-  titleRow: {
+  summary: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  title: {
-    flex: 1,
-    fontSize: 24,
-    marginRight: 12,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 4,
   },
   badge: {
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 12,
-    marginTop: 4,
   },
   badgeText: {
     fontSize: 10,
     fontWeight: 'bold',
   },
+  body: {
+    flex: 1,
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 40,
+  },
   description: {
-    marginBottom: 12,
+    marginBottom: 16,
     lineHeight: 22,
-  },
-  dateRow: {
-    marginBottom: 24,
-    fontWeight: '600',
-  },
-  dailyPlanTitle: {
-    fontSize: 20,
-    marginBottom: 8,
   },
   errorText: {
     fontSize: 16,
     textAlign: 'center',
   },
-  actionsContainer: {
+  headerActions: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-    marginBottom: 8,
+    alignItems: 'center',
+    gap: 20,
   },
-  memberButton: {
-    marginTop: 12,
-  },
-  actionButton: {
-    flex: 1,
-  },
-  deleteButton: {
-    borderColor: '#ff4444',
-  },
-  deleteButtonText: {
-    color: '#ff4444',
+  pressed: {
+    opacity: 0.6,
   },
 });

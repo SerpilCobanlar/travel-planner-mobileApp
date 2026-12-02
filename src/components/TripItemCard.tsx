@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, View, TouchableOpacity, Alert } from 'react-native';
+import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { ThemedText } from '@/components/themed-text';
 import type { Database } from '@/types/database.types';
@@ -41,7 +42,7 @@ export default function TripItemCard({
   const timeString = formatTimeRange(item.start_at, item.end_at);
 
   const handleDelete = () => {
-    Alert.alert(
+    showDialog(
       t('item.deletePlan'),
       t('item.deleteConfirm'),
       [

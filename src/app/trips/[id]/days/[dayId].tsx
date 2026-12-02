@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, Alert, FlatList } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, FlatList } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import ReorderableList, { ReorderableListReorderEvent, reorderItems } from 'react-native-reorderable-list';
@@ -82,10 +83,10 @@ export default function DayDetailScreen() {
     deleteItem.mutate(item.id, {
       onError: (err) => {
         if (err instanceof NoRowsAffectedError) {
-          Alert.alert(t('auth.error'), t('common.noPermission'));
+          showDialog(t('auth.error'), t('common.noPermission'));
         } else {
           console.error('DELETE_TRIP_ITEM_ERROR', err);
-          Alert.alert(t('auth.error'), t('item.deleteError'));
+          showDialog(t('auth.error'), t('item.deleteError'));
         }
       },
     });
@@ -93,10 +94,10 @@ export default function DayDetailScreen() {
 
   const showWriteError = (err: Error, fallbackKey: 'item.reorderError' | 'item.moveError', logTag: string) => {
     if (err instanceof NoRowsAffectedError) {
-      Alert.alert(t('auth.error'), t('common.noPermission'));
+      showDialog(t('auth.error'), t('common.noPermission'));
     } else {
       console.error(logTag, err);
-      Alert.alert(t('auth.error'), t(fallbackKey));
+      showDialog(t('auth.error'), t(fallbackKey));
     }
   };
 

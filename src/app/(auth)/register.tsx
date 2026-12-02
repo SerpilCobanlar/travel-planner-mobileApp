@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { StyleSheet, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabaseClient';
@@ -117,7 +118,7 @@ export default function RegisterScreen() {
       setErrorMsg(userMessage);
     } else {
       if (data.user && !data.session) {
-        Alert.alert(t('common.success'), t('auth.checkEmail'));
+        showDialog(t('common.success'), t('auth.checkEmail'));
         router.push('/(auth)/login');
       }
       // If session exists, AuthContext will automatically redirect to (tabs)

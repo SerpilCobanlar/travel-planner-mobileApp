@@ -8,6 +8,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { DialogHost } from '@/components/ui/Dialog';
 import { AppLoader } from '@/components/ui/AppLoader';
 import { useTheme } from '@/hooks/use-theme';
 import { useEmailLanguageSync } from '@/hooks/use-email-language-sync';
@@ -60,6 +61,7 @@ function RootLayoutNav() {
 
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="profile" />
           <Stack.Screen name="trips/new" />
           <Stack.Screen name="trips/[id]" />
           <Stack.Screen name="trips/[id]/edit" />
@@ -75,6 +77,7 @@ function RootLayoutNav() {
         {/* Opened from the password reset email; must work signed in or out (#52). */}
         <Stack.Screen name="reset-password" />
       </Stack>
+      <DialogHost />
     </ThemeProvider>
   );
 }
