@@ -243,6 +243,16 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Auth emails in the user's app language (#61). Live project: paste these into Authentication > Emails >
+# Templates in the Supabase dashboard; this file only configures local dev.
+[auth.email.template.confirmation]
+subject = "{{ if and .Data.language (eq .Data.language \"en\") }}Tripath: confirm your email{{ else }}Tripath: e-postanı doğrula{{ end }}"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "{{ if and .Data.language (eq .Data.language \"en\") }}Tripath: reset your password{{ else }}Tripath: şifreni sıfırla{{ end }}"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

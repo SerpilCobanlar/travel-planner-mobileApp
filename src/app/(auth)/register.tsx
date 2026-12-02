@@ -19,7 +19,7 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const router = useRouter();
 
   const validate = () => {
@@ -74,6 +74,8 @@ export default function RegisterScreen() {
         emailRedirectTo: Linking.createURL('/login', { queryParams: { verified: '1' } }),
         data: {
           username: username.trim().toLowerCase(),
+          // Auth emails are sent in this language (#61).
+          language,
         }
       }
     });
