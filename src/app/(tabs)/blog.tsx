@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SymbolView, SymbolViewProps } from 'expo-symbols';
 import { ProfileButton } from '@/components/ProfileButton';
+import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { useTranslation, TranslationKey } from '@/localization';
@@ -10,24 +10,24 @@ import { BorderRadius } from '@/constants/theme';
 
 // Placeholder until the real Blog (travel journals, #32) arrives in Aşama 4 (#19).
 type Feature = {
-  icon: SymbolViewProps['name'];
+  icon: IconSymbolName;
   title: TranslationKey;
   text: TranslationKey;
 };
 
 const FEATURES: Feature[] = [
   {
-    icon: { ios: 'book.pages', android: 'menu_book', web: 'menu_book' },
+    icon: 'book',
     title: 'blog.featureJournalTitle',
     text: 'blog.featureJournalText',
   },
   {
-    icon: { ios: 'envelope.open', android: 'mail', web: 'mail' },
+    icon: 'mail.open',
     title: 'blog.featurePostcardsTitle',
     text: 'blog.featurePostcardsText',
   },
   {
-    icon: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
+    icon: 'share',
     title: 'blog.featureShareTitle',
     text: 'blog.featureShareText',
   },
@@ -47,16 +47,12 @@ export default function BlogScreen() {
       </View>
 
       <View style={styles.hero}>
-        <View style={[styles.heroIcon, { backgroundColor: theme.primary + '1A' }]}>
-          <SymbolView
-            name={{ ios: 'book.closed.fill', android: 'auto_stories', web: 'auto_stories' }}
-            size={40}
-            tintColor={theme.primary}
-          />
+        <View style={[styles.heroIcon, { backgroundColor: theme.primarySoft }]}>
+          <IconSymbol name="book" size={40} color={theme.primary} filled />
         </View>
 
         <View style={[styles.badge, { backgroundColor: theme.primary }]}>
-          <ThemedText type="smallBold" style={styles.badgeText}>
+          <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
             {t('blog.comingSoon')}
           </ThemedText>
         </View>
@@ -73,9 +69,9 @@ export default function BlogScreen() {
         {FEATURES.map((feature) => (
           <View
             key={feature.title}
-            style={[styles.featureRow, { backgroundColor: theme.backgroundElement }]}
+            style={[styles.featureRow, { backgroundColor: theme.surface }]}
           >
-            <SymbolView name={feature.icon} size={24} tintColor={theme.primary} />
+            <IconSymbol name={feature.icon} size={24} color={theme.primary} />
             <View style={styles.featureTextBlock}>
               <ThemedText type="smallBold">{t(feature.title)}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary" style={styles.featureText}>
@@ -117,9 +113,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: BorderRadius.full,
     marginBottom: 12,
-  },
-  badgeText: {
-    color: '#FFFFFF',
   },
   title: {
     textAlign: 'center',

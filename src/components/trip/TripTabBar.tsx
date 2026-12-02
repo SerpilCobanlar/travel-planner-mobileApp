@@ -77,7 +77,7 @@ export function TripTabBar<K extends string>({
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             >
-              <IconSymbol name={tab.icon} size={18} color={color} />
+              <IconSymbol name={tab.icon} size={18} color={color} filled={isSelected} />
               <ThemedText type="smallBold" style={{ color }}>
                 {tab.label}
               </ThemedText>

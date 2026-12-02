@@ -326,7 +326,7 @@ export default function DiscoverScreen() {
           onPress={goToMyLocation}
           accessibilityRole="button"
           accessibilityLabel={t('discover.myLocation')}
-          style={[styles.locationButton, { backgroundColor: theme.background, borderColor: theme.border }]}
+          style={[styles.locationButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
         >
           {locating ? (
             <ActivityIndicator size="small" color={theme.primary} />

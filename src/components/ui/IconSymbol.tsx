@@ -1,59 +1,102 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SymbolWeight } from 'expo-symbols';
 import React from 'react';
-import { OpaqueColorValue, StyleProp, ViewStyle } from 'react-native';
+import { OpaqueColorValue, StyleProp, TextStyle } from 'react-native';
+import type { CategoryIcon } from '@/constants/categories';
 
-// Add your SFSymbol to MaterialIcons mappings here.
-const MAPPING = {
-  // See MaterialIcons here: https://icons.expo.fyi
-  // See SF Symbols in the SF Symbols app on Mac.
-  'house.fill': 'home',
-  'paperplane.fill': 'explore',
-  'chevron.left.forwardslash.chevron.right': 'code',
-  'chevron.right': 'chevron-right',
-  'chevron.left': 'chevron-left',
-  'gearshape.fill': 'settings',
-  'sun.max.fill': 'light-mode',
-  'moon.fill': 'dark-mode',
-  'globe': 'language',
-  'rectangle.portrait.and.arrow.right': 'logout',
-  'pencil': 'edit',
-  'trash': 'delete',
-  'map': 'map',
-  'gearshape': 'settings',
-  'person.fill': 'person',
-  'calendar': 'calendar-today',
-  'clock': 'access-time',
-  'doc.text.image': 'feed',
-  'xmark': 'close',
-  'location.fill': 'my-location',
-  'magnifyingglass': 'search',
-  'line.3.horizontal': 'drag-handle',
-  'calendar.day.timeline.left': 'event-note',
-  'lightbulb': 'lightbulb',
-  'ticket': 'confirmation-number',
-  'checklist': 'checklist',
-  'person.2.fill': 'group',
-} as Record<string, keyof typeof MaterialIcons.glyphMap>;
-
-export type IconSymbolName = keyof typeof MAPPING | string;
+type IonName = keyof typeof Ionicons.glyphMap;
+type MciName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 /**
- * An icon component that uses native SFSymbols on iOS, and MaterialIcons on Android and web. This ensures a consistent look across platforms, and optimal resource usage.
- *
- * Icon `name`s are based on SFSymbols and require manual mapping to MaterialIcons.
+ * App icon names (kept from the SF Symbols era so call sites stay readable)
+ * mapped to Ionicons (#67). The value is the filled icon; the outline variant
+ * is `<name>-outline` where Ionicons has one.
+ * Browse: https://icons.expo.fyi (filter by Ionicons).
+ */
+const MAPPING = {
+  'house.fill': 'home',
+  'paperplane.fill': 'compass',
+  'chevron.left.forwardslash.chevron.right': 'code-slash',
+  'chevron.right': 'chevron-forward',
+  'chevron.left': 'chevron-back',
+  'gearshape.fill': 'settings',
+  'gearshape': 'settings',
+  'sun.max.fill': 'sunny',
+  'moon.fill': 'moon',
+  'globe': 'globe',
+  'rectangle.portrait.and.arrow.right': 'log-out',
+  'pencil': 'create',
+  'trash': 'trash',
+  'map': 'map',
+  'person.fill': 'person',
+  'person.2.fill': 'people',
+  'calendar': 'calendar',
+  'clock': 'time',
+  'doc.text.image': 'newspaper',
+  'xmark': 'close',
+  'location.fill': 'locate',
+  'mappin': 'location',
+  'magnifyingglass': 'search',
+  'line.3.horizontal': 'reorder-three',
+  'calendar.day.timeline.left': 'calendar-clear',
+  'lightbulb': 'bulb',
+  'ticket': 'ticket',
+  'checklist': 'checkbox',
+  'book': 'book',
+  'mail.open': 'mail-open',
+  'share': 'share-social',
+} as const satisfies Record<string, IonName>;
+
+export type IconSymbolName = keyof typeof MAPPING;
+
+function ionName(base: IonName, filled: boolean): IonName {
+  const outline = `${base}-outline` as IonName;
+  return !filled && outline in Ionicons.glyphMap ? outline : base;
+}
+
+/**
+ * The app's icon. "Karma" style (#67): outline by default, filled when
+ * `filled` is set (selected tab, active state). Names ending in `.fill`
+ * are always filled.
  */
 export function IconSymbol({
   name,
   size = 24,
   color,
   style,
+  filled,
 }: {
   name: IconSymbolName;
   size?: number;
   color: string | OpaqueColorValue;
-  style?: StyleProp<ViewStyle>;
+  style?: StyleProp<TextStyle>;
+  filled?: boolean;
+  /** Ignored; kept so iOS-style call sites still compile. */
   weight?: SymbolWeight;
 }) {
-  return <MaterialIcons color={color} size={size} name={MAPPING[name as keyof typeof MAPPING] as any} style={style as any} />;
+  const base: IonName = MAPPING[name] ?? 'help-circle';
+  return <Ionicons color={color} size={size} name={ionName(base, filled ?? name.endsWith('.fill'))} style={style} />;
+}
+
+/** Icon of a plan category or subtype (see `constants/categories`). */
+export function CategoryIconView({
+  icon,
+  size = 20,
+  color,
+  filled = false,
+  style,
+}: {
+  icon: CategoryIcon;
+  size?: number;
+  color: string | OpaqueColorValue;
+  filled?: boolean;
+  style?: StyleProp<TextStyle>;
+}) {
+  const name = filled ? icon.filled : icon.outline;
+  return icon.family === 'mci' ? (
+    <MaterialCommunityIcons name={name as MciName} size={size} color={color} style={style} />
+  ) : (
+    <Ionicons name={name as IonName} size={size} color={color} style={style} />
+  );
 }

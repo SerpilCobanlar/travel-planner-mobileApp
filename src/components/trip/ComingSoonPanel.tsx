@@ -14,11 +14,11 @@ export function ComingSoonPanel({ icon, title, text }: { icon: IconSymbolName; t
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <View style={[styles.iconCircle, { backgroundColor: theme.primary + '1A' }]}>
-        <IconSymbol name={icon} size={36} color={theme.primary} />
+      <View style={[styles.iconCircle, { backgroundColor: theme.primarySoft }]}>
+        <IconSymbol name={icon} size={36} color={theme.primary} filled />
       </View>
       <View style={[styles.badge, { backgroundColor: theme.primary }]}>
-        <ThemedText type="smallBold" style={styles.badgeText}>
+        <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
           {t('blog.comingSoon')}
         </ThemedText>
       </View>
@@ -52,9 +52,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
     marginBottom: 12,
-  },
-  badgeText: {
-    color: '#fff',
   },
   title: {
     fontSize: 20,

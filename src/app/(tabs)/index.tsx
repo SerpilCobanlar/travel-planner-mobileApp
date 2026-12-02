@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   errorContainer: {
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     marginBottom: 16,
   },
   errorText: {

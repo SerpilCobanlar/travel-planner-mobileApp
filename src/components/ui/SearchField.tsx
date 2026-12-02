@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
 import { IconSymbol } from '@/components/ui/IconSymbol';
+import { NunitoFamily } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 interface SearchFieldProps extends Omit<TextInputProps, 'value' | 'onChangeText'> {
@@ -40,13 +41,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     height: 42,
   },
   input: {
     flex: 1,
     fontSize: 15,
+    fontFamily: NunitoFamily.medium,
     paddingVertical: 0,
   },
 });

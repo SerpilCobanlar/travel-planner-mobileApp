@@ -5,11 +5,21 @@ import { DarkTheme, DefaultTheme, ThemeProvider, Stack, useNavigationContainerRe
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queries/client';
 import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  Nunito_400Regular,
+  Nunito_500Medium,
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+  Nunito_800ExtraBold,
+  Nunito_900Black,
+} from '@expo-google-fonts/nunito';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { DialogHost } from '@/components/ui/Dialog';
 import { AppLoader } from '@/components/ui/AppLoader';
+import { fontFamilyFor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEmailLanguageSync } from '@/hooks/use-email-language-sync';
 import { useTranslation } from '@/localization';
@@ -27,6 +37,14 @@ function RootLayoutNav() {
   const theme = useTheme();
   const { t } = useTranslation();
   const userId = session?.user.id;
+  const [fontsLoaded, fontError] = useFonts({
+    Nunito_400Regular,
+    Nunito_500Medium,
+    Nunito_600SemiBold,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+    Nunito_900Black,
+  });
   useEmailLanguageSync(session, isReady ? language : null);
 
   // Never show one account's cached trips to the next account.
@@ -34,6 +52,12 @@ function RootLayoutNav() {
     if (!userId) queryClient.clear();
     setSentryUser(userId);
   }, [userId]);
+
+  // Keep the native splash up until Nunito is ready (#67); if loading fails,
+  // carry on with the system font rather than blocking the app.
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
   if (isLoading || !isReady) {
     return <AppLoader />;
@@ -49,7 +73,7 @@ function RootLayoutNav() {
           headerShown: true,
           headerStyle: { backgroundColor: theme.background },
           headerTintColor: theme.primary,
-          headerTitleStyle: { color: theme.text },
+          headerTitleStyle: { color: theme.text, fontFamily: fontFamilyFor(800) },
           headerShadowVisible: false,
           headerBackTitle: t('trip.back'),
           contentStyle: { backgroundColor: theme.background },
