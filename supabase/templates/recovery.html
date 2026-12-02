@@ -1,0 +1,63 @@
+{{/* Tripath recovery email (#61). Sent in the user's app language: user metadata
+     "language" ("en" or "tr", set at sign up and kept in sync by the app);
+     Turkish when missing. Paste this whole file into Supabase > Authentication >
+     Emails > Templates (subject: see supabase/config.toml). */}}
+{{ if and .Data.language (eq .Data.language "en") }}
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reset your password</title></head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden;">
+        <tr><td style="background:#2567DE;padding:20px 28px;">
+          <img src="https://serpilcobanlar.github.io/travel-planner-mobileApp/icon.png" width="40" height="40" alt="" style="vertical-align:middle;border-radius:9px;">
+          <span style="vertical-align:middle;color:#ffffff;font-size:22px;font-weight:700;margin-left:10px;">Tripath</span>
+        </td></tr>
+        <tr><td style="padding:28px;">
+          <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">Hi,</p>
+          <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">We received a request to reset your Tripath password. Tap the button below to choose a new one.</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;"><tr><td style="background:#2567DE;border-radius:10px;">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 26px;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;">Choose a new password</a>
+          </td></tr></table>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#475569;">Open the link on the phone where the app is installed. It works once and expires in 1 hour.</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#475569;">If you didn't ask for this, you can ignore this email; your password won't change.</p>
+        </td></tr>
+        <tr><td style="padding:16px 28px 24px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
+          You received this email because of an action on your Tripath account. Questions: <a href="mailto:hellotripath@gmail.com" style="color:#2567DE;">hellotripath@gmail.com</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+{{ else }}
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Şifreni sıfırla</title></head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden;">
+        <tr><td style="background:#2567DE;padding:20px 28px;">
+          <img src="https://serpilcobanlar.github.io/travel-planner-mobileApp/icon.png" width="40" height="40" alt="" style="vertical-align:middle;border-radius:9px;">
+          <span style="vertical-align:middle;color:#ffffff;font-size:22px;font-weight:700;margin-left:10px;">Tripath</span>
+        </td></tr>
+        <tr><td style="padding:28px;">
+          <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">Merhaba,</p>
+          <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">Tripath hesabın için şifre sıfırlama isteği aldık. Yeni şifreni belirlemek için aşağıdaki butona dokun.</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;"><tr><td style="background:#2567DE;border-radius:10px;">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 26px;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;">Yeni şifre belirle</a>
+          </td></tr></table>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#475569;">Bağlantıyı, uygulamanın yüklü olduğu telefonda aç. Bağlantı tek kullanımlıktır ve 1 saat geçerlidir.</p>
+          <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#475569;">Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin, şifren değişmez.</p>
+        </td></tr>
+        <tr><td style="padding:16px 28px 24px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
+          Bu e-postayı Tripath hesabınızla ilgili bir işlem yapıldığı için aldınız. Sorularınız için: <a href="mailto:hellotripath@gmail.com" style="color:#2567DE;">hellotripath@gmail.com</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+{{ end }}

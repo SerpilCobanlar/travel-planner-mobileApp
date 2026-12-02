@@ -10,6 +10,7 @@ import { PreferencesProvider, usePreferences } from '@/context/PreferencesContex
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppLoader } from '@/components/ui/AppLoader';
 import { useTheme } from '@/hooks/use-theme';
+import { useEmailLanguageSync } from '@/hooks/use-email-language-sync';
 import { useTranslation } from '@/localization';
 import { listenForRecoveryLinks } from '@/lib/recoveryLink';
 import { initSentry, navigationIntegration, Sentry, setSentryUser } from '@/lib/sentry';
@@ -20,11 +21,12 @@ SplashScreen.preventAutoHideAsync();
 listenForRecoveryLinks();
 
 function RootLayoutNav() {
-  const { activeTheme, isReady } = usePreferences();
+  const { activeTheme, isReady, language } = usePreferences();
   const { session, isLoading } = useAuth();
   const theme = useTheme();
   const { t } = useTranslation();
   const userId = session?.user.id;
+  useEmailLanguageSync(session, isReady ? language : null);
 
   // Never show one account's cached trips to the next account.
   useEffect(() => {
