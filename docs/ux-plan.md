@@ -53,7 +53,7 @@ yapılır. Önce iskelet (görsel dil, gezinme), sonra özellikler, en son cilal
 
 | Aşama | Milestone | Durum |
 | --- | --- | --- |
-| 2 | Test sürümü (Sentry, marka, gizlilik sayfaları, e-posta) | Tamamlanıyor |
+| 2 | Test sürümü (Sentry, marka, gizlilik sayfaları, e-posta) | Tamamlandı |
 | **3** | **Plan deneyimi** | Sıradaki |
 | **4** | **Rezervasyonlar ve gezi sırasında** | |
 | **5** | **Hesap, ilk izlenim ve test hazırlığı** | |
@@ -164,6 +164,9 @@ graph LR
   üyelerde yenilemeden görünür (Supabase Realtime).
 - Tek bir `useTripRealtime(tripId)` hook'u. Sonradan eklenen tablolar
   (fikirler, rezervasyonlar, liste) buna eklenir.
+- Hook olayın içeriğine güvenmez, her olayda ilgili gezinin sorgularını
+  yeniler (`invalidateQueries`). Realtime'da `DELETE` olayları
+  `trip_id=eq.…` gibi filtrelerle süzülemiyor.
 
 ### #70 Gezi oluşturma
 
@@ -171,6 +174,9 @@ graph LR
   bunu kullanır.
 - Kapak görseli: varış yerine göre otomatik görsel veya renkli kapak.
   Kullanıcı fotoğrafı #75'ten sonra.
+- Unsplash veya Pexels kullanılırsa API anahtarı gerekir ve fotoğrafçıya
+  atıf kuralları uygulanır (Unsplash'te isim ve bağlantı zorunlu). Servis
+  gizlilik politikasına da eklenir.
 - Kartlarda geri sayım ("12 gün kaldı"), gezi sırasında "3. gün".
 - Gezilerim listesi yaklaşan, devam eden ve geçmiş olarak gruplanır.
 
@@ -224,7 +230,8 @@ graph LR
 - Pin kartında: "Fikirlere ekle / Güne ekle", "Google Maps'te aç", "Yol
   tarifi al".
 - Günün rotası Google Maps yol tarifinde sırayla açılır (en fazla yaklaşık 9
-  ara durak).
+  ara durak). Bu sınır Google Maps uygulamasında geçerli. Bağlantı tarayıcıda
+  açılırsa sınır daha düşük olabilir, denenmeli.
 - Google, kullanıcının hesabında liste oluşturmaya izin vermiyor. KML dışa
   aktarma şimdilik yok.
 
@@ -243,6 +250,13 @@ graph LR
 
 - Tek **Rezervasyonlar** bölümü, içinde kategoriler: Ulaşım, Konaklama,
   Etkinlik. Önce böyle denenip sonra yeniden bakılacak.
+- **Veri modeli: `trip_items` ve `details`** (ayrı tablo değil). Uçuş zaten
+  günün akışında sabit saatli plan olarak görünüyor, #71 türe özel alanları
+  `details` içinde tutuyor. Harita, takvim, paylaşma ve çevrimdışı okuma tek
+  kaynaktan okur.
+- Birden fazla günü kapsayan konaklama check-in gününe bağlanır, check-out
+  tarihi `details` içinde tutulur. "Bu gece" satırı check-in ile check-out
+  arasındaki her gün için bu kayıttan hesaplanır. Kesin karar #76'da.
 - Test öncesi: elle giriş ve PDF/görsel eki.
 - **Konaklama** gezi düzeyinde: check-in / check-out. Her günün üstünde
   "Bu gece: X Otel" yazar.
@@ -297,6 +311,10 @@ graph LR
   kopyayı gösterir.
 - Test öncesi **yalnızca okuma**: planlar, rezervasyonlar ve bilet ekleri.
   Çevrimdışıyken düzenleme düğmeleri kapalıdır.
+- Kopya telefonda kalıcı saklandığı için çıkış yapınca ve hesap silinince
+  silinir. Şu an yalnızca bellekteki önbellek temizleniyor
+  (`queryClient.clear()`). Telefona indirilen bilet ekleri de aynı şekilde
+  silinir.
 - İnternetsizken düzenleme ve iki kişinin aynı anda yaptığı değişikliklerdeki
   çakışmaların çözümü yayından sonra.
 
@@ -405,7 +423,7 @@ Sırası geldikçe issue açılacak:
 | #72 | `trip_days`: `mode` ve günün başlangıç saati. |
 | #73 | `trip_items`: `created_by`, `is_private` ve RLS kuralları. Hesap silmeye etkisi incelenir. |
 | #75 | Storage bucket'ı ve RLS, ekler tablosu. |
-| #76 | Rezervasyonlar: `trip_items` ve details mi, ayrı tablo mu, karar verilecek. |
+| #76 | Rezervasyonlar `trip_items` ve `details` içinde. Konaklamanın check-out tarihi `details` içinde. |
 | #79 | `trip_checklist_items` ve RLS. |
 | #82 | Davet bağlantıları tablosu ve kabul fonksiyonu. |
 
