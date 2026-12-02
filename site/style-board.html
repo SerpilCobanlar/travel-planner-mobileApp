@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tripath Stil Panosu</title>
+<meta name="robots" content="noindex">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Nunito:wght@400;600;800;900&family=Plus+Jakarta+Sans:wght@400;600;800&family=Outfit:wght@400;600;800&family=Fredoka:wght@400;500;600;700&family=Nunito+Sans:wght@400;600;800&family=Baloo+2:wght@400;600;800&display=swap">
+<style>
+/* VOICE everyday: a design desk for a travel app, choices pinned up and compared
+   IDEA a travel agency's style board: swatch cards, type specimens and phone proofs side by side
+   PICTURE live phone mock-ups of the app's home and trip screens, redrawn by every choice
+   COLOUR neutral warm-grey board so each palette shows true; the chosen palette paints the phones
+   TYPE Figtree for the board; the phones use the chosen app font
+   LAYOUT laptop: controls column left (sticky), phones grid right; phone: controls, then phones in a swipe row */
+:root{color-scheme:light dark;--bg:light-dark(#f3f0eb,#151412);--panel:light-dark(#ffffff,#1f1d1a);--ink:light-dark(#1d1b18,#f1ede6);--muted:light-dark(#6a645b,#a39d93);--line:light-dark(#e2ddd4,#34302b);--sel:light-dark(#1d1b18,#f1ede6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+.wrap{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start;max-width:1500px}
+.controls{position:sticky;top:16px;display:grid;gap:18px}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.group h2{font-size:15px;margin:0 0 10px;font-weight:800}
+.group p.hint{font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.opts{display:grid;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.opt:hover{border-color:var(--muted)}
+.opt[aria-pressed=true]{border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
+.opt b{display:block;font-size:14px}
+.opt small{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+.sw{display:flex;flex:none}
+.sw i{width:18px;height:28px;display:block}
+.sw i:first-child{border-radius:7px 0 0 7px}.sw i:last-child{border-radius:0 7px 7px 0}
+.fontname{font-size:22px;line-height:1;flex:none;width:44px;text-align:center}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg .opt{justify-content:center;text-align:center;padding:8px 4px}
+.summary{font-size:14px;line-height:1.45}
+.summary code{display:block;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px;font:13px/1.45 ui-monospace,monospace;margin-top:8px;overflow-wrap:anywhere}
+.copy{margin-top:10px;width:100%;justify-content:center;font-weight:700}
+.section-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+.section-title h2{margin:0;font-size:22px;letter-spacing:-.01em}
+.section-title span{color:var(--muted);font-size:14px}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px;margin-bottom:36px}
+.cap{margin:10px 2px 0}
+.cap b{display:block;font-size:15px}
+.cap span{font-size:13.5px;color:var(--muted)}
+/* phone */
+.phone{--r:16px;position:relative;width:100%;max-width:300px;aspect-ratio:9/18.5;margin:0 auto;border-radius:34px;padding:9px;background:#111;box-shadow:0 1px 0 #333 inset,0 10px 30px rgba(0,0,0,.18)}
+.scr{position:absolute;inset:9px;border-radius:26px;overflow:hidden;background:var(--a-bg);color:var(--a-ink);font-family:var(--a-font);display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:8px 18px 2px;font-size:11px;font-weight:700;font-family:system-ui,sans-serif;opacity:.85}
+.body{flex:1;overflow:hidden;padding:6px 14px 0;display:flex;flex-direction:column;gap:10px}
+.tabbar{display:flex;justify-content:space-around;padding:8px 6px 12px;border-top:1px solid var(--a-line);background:var(--a-surface)}
+.tabbar div{display:grid;justify-items:center;gap:2px;font-size:10px;font-weight:700;color:var(--a-muted)}
+.tabbar div.on{color:var(--a-primary)}
+.tabbar svg{width:20px;height:20px}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hdr h3{margin:0;font-family:var(--a-display);font-weight:var(--a-dw);font-size:22px;letter-spacing:-.01em}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;background:var(--a-primary);flex:none}
+.pill{border-radius:999px;background:var(--a-primary);color:var(--a-on);font-weight:700;font-size:11.5px;padding:7px 11px;white-space:nowrap}
+.card{background:var(--a-surface);border-radius:var(--r);overflow:hidden;box-shadow:var(--a-shadow);border:1px solid var(--a-line)}
+.cover{display:block;width:100%}
+.ci{padding:9px 11px 11px}
+.ci h4{margin:0;font-family:var(--a-display);font-weight:var(--a-dw);font-size:15px}
+.meta{font-size:11px;color:var(--a-muted);display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:3px}
+.chip{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--a-soft);color:var(--a-primary);white-space:nowrap}
+.chip.acc{background:var(--a-accSoft);color:var(--a-accInk)}
+.mem{display:flex}.mem i{width:18px;height:18px;border-radius:50%;border:2px solid var(--a-surface);margin-left:-5px;display:grid;place-items:center;font-size:8.5px;font-style:normal;font-weight:800;color:#fff}
+.mem i:first-child{margin-left:0}
+.lbl{font-size:12px;font-weight:800;color:var(--a-muted);margin:2px 0 -4px}
+.row{display:flex;gap:9px;align-items:center}
+.mini{display:flex;gap:9px;align-items:center;background:var(--a-surface);border:1px solid var(--a-line);border-radius:calc(var(--r) * .8);padding:7px;box-shadow:var(--a-shadow)}
+.mini svg{flex:none;border-radius:calc(var(--r) * .6)}
+.mini h5{margin:0;font-size:12.5px;font-family:var(--a-display);font-weight:var(--a-dw)}
+.mini p{margin:1px 0 0;font-size:10.5px;color:var(--a-muted)}
+.scrollx{display:flex;gap:9px;overflow:hidden}
+.scrollx .card{flex:none;width:118px}
+.greet{font-family:var(--a-display);font-weight:var(--a-dw);font-size:21px;line-height:1.15;margin:2px 0 0}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.quick div{background:var(--a-surface);border:1px solid var(--a-line);border-radius:calc(var(--r) * .8);padding:8px 6px;display:grid;justify-items:center;gap:4px;font-size:10.5px;font-weight:800;text-align:center;box-shadow:var(--a-shadow)}
+.quick span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
+.quick svg{width:16px;height:16px}
+.tl{display:grid;gap:0}
+.tli{display:grid;grid-template-columns:38px 14px minmax(0,1fr);gap:7px;align-items:stretch}
+.tld{font-size:10.5px;font-weight:800;text-align:right;color:var(--a-muted);padding-top:6px;line-height:1.15}
+.tld b{display:block;font-size:17px;color:var(--a-ink);font-family:var(--a-display)}
+.tlr{position:relative;display:flex;justify-content:center}
+.tlr:before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--a-line)}
+.tlr i{position:relative;margin-top:10px;width:12px;height:12px;border-radius:50%;background:var(--a-primary);border:3px solid var(--a-bg)}
+.tlc{padding-bottom:9px}
+.hero{border-radius:var(--r);overflow:hidden;position:relative;color:#fff;box-shadow:var(--a-shadow)}
+.hero .hx{position:absolute;left:0;right:0;bottom:0;padding:12px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.hero h4{margin:0;font-family:var(--a-display);font-weight:var(--a-dw);font-size:19px}
+.hero .cd{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.92);color:#1b1b1b;border-radius:12px;padding:5px 9px;font-weight:800;font-size:11px;line-height:1.1;text-align:center}
+.hero .cd b{display:block;font-size:20px;font-family:var(--a-display);color:var(--a-primaryLightOnly)}
+/* trip screen */
+.navh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:2px}
+.navh h3{margin:0;font-size:17px;font-family:var(--a-display);font-weight:var(--a-dw);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navh svg{width:20px;height:20px;color:var(--a-primary);flex:none}
+.ttabs{display:flex;gap:12px;border-bottom:1px solid var(--a-line);font-size:11.5px;font-weight:800;color:var(--a-muted);margin:0 -14px;padding:0 14px;overflow:hidden;white-space:nowrap}
+.ttabs div{padding:7px 0;border-bottom:3px solid transparent}
+.ttabs div.on{color:var(--a-primary);border-color:var(--a-primary)}
+.day{background:var(--a-surface);border:1px solid var(--a-line);border-radius:var(--r);padding:10px;box-shadow:var(--a-shadow)}
+.dayh{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.dayh b{font-family:var(--a-display);font-weight:var(--a-dw);font-size:14px}
+.dayh span{font-size:10.5px;color:var(--a-muted);font-weight:700}
+.night{font-size:10.5px;font-weight:700;background:var(--a-soft);color:var(--a-primary);border-radius:8px;padding:5px 8px;margin-bottom:7px}
+.it{display:flex;gap:8px;align-items:center;padding:5px 0}
+.ico{width:28px;height:28px;border-radius:calc(var(--r) * .5);display:grid;place-items:center;flex:none}
+.ico svg{width:15px;height:15px}
+.it h6{margin:0;font-size:12px;font-family:var(--a-display);font-weight:var(--a-dw)}
+.it p{margin:0;font-size:10px;color:var(--a-muted)}
+.it .t{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--a-muted);white-space:nowrap}
+/* components board */
+.comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.cbox{border-radius:18px;padding:16px;background:var(--a-bg);color:var(--a-ink);font-family:var(--a-font);border:1px solid var(--line)}
+.cbox h3{margin:0 0 10px;font:800 13px Figtree,sans-serif;color:var(--a-muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.b{border-radius:var(--rb);padding:10px 16px;font-weight:800;font-size:14px;border:1.5px solid transparent}
+.b.p{background:var(--a-primary);color:var(--a-on)}
+.b.o{border-color:var(--a-primary);color:var(--a-primary)}
+.b.g{background:var(--a-soft);color:var(--a-primary)}
+.b.d{background:var(--a-danger);color:#fff}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cat{display:grid;justify-items:center;gap:5px;font-size:12px;font-weight:800;text-align:center}
+.cat .ico{width:40px;height:40px}
+.cat .ico svg{width:20px;height:20px}
+.dlg{background:var(--a-surface);border-radius:calc(var(--r) + 4px);padding:16px;box-shadow:0 8px 28px rgba(0,0,0,.18);border:1px solid var(--a-line)}
+.dlg h4{margin:0 0 4px;font-family:var(--a-display);font-weight:var(--a-dw);font-size:18px}
+.dlg p{margin:0 0 14px;font-size:13.5px;color:var(--a-muted)}
+.dlg .btns{display:grid;grid-template-columns:1fr 1fr}
+.dlg .b{text-align:center}
+.b.c{background:var(--a-elem);color:var(--a-ink)}
+.spec{font-family:var(--a-display);font-weight:var(--a-dw);font-size:28px;line-height:1.1;margin:0 0 6px}
+.spec2{font-size:15px;margin:0 0 4px}
+.spec3{font-size:13px;color:var(--a-muted);margin:0}
+.weather{display:flex;gap:10px;align-items:center;border-radius:var(--r);padding:10px 12px;background:var(--a-accSoft);color:var(--a-accInk);font-weight:700;font-size:13px}
+.weather svg{width:30px;height:30px;flex:none}
+.input{border:1.5px solid var(--a-line);border-radius:var(--rb);padding:10px 12px;font-size:14px;color:var(--a-muted);background:var(--a-surface);margin-top:10px}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.controls{position:static;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}}
+@media(max-width:600px){.phones{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:8px}.phones>figure{flex:0 0 78%;scroll-snap-align:center}}
+figure{margin:0}
+</style>
+
+</head>
+<body>
+<div class="band">
+  <h1>Tripath stil panosu</h1>
+  <p class="lede">Solda renk paleti, yazı tipi, köşe ve temayı seçin. Telefonlar her seçimde yeniden çiziliyor. Ana sayfa için dört farklı düzen var, gezi sayfası ve bileşenler en altta. Beğendiğiniz birleşim için en alttaki özeti bana gönderin.</p>
+</div>
+
+<div class="band" style="padding-top:0">
+<div class="wrap">
+  <aside class="controls">
+    <div class="group"><h2>Renk paleti</h2><p class="hint">Ana renk, destek rengi ve vurgu.</p><div class="opts" id="palOpts"></div></div>
+    <div class="group"><h2>Yazı tipi</h2><p class="hint">Hepsi ücretsiz Google yazı tipi, uygulamaya yeni build gerektirmeden eklenir.</p><div class="opts" id="fontOpts"></div></div>
+    <div class="group"><h2>Köşeler</h2><div class="seg" id="radOpts"></div></div>
+    <div class="group"><h2>Telefon teması</h2><div class="seg" id="themeOpts" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div></div>
+    <div class="group summary"><h2>Seçimimiz</h2><div id="sumText"></div><code id="sumCode"></code><button class="opt copy" id="copyBtn" type="button">Özeti kopyala</button></div>
+  </aside>
+
+  <main>
+    <div class="section-title"><h2>Ana sayfa düzenleri</h2><span>Dördünden birini seçin ya da birleştirin</span></div>
+    <div class="phones" id="homes"></div>
+
+    <div class="section-title"><h2>Gezi sayfası</h2><span>Kategori renkleri, "Bu gece" satırı ve sekmeler</span></div>
+    <div class="phones" id="trips"></div>
+
+    <div class="section-title"><h2>Bileşenler</h2><span>Butonlar, kategoriler, onay penceresi, yazı ölçeği</span></div>
+    <div class="comp" id="comps"></div>
+    <p class="note">Örnek içerik: geziler, tarihler ve isimler gösterim amaçlı.</p>
+  </main>
+</div>
+</div>
+
+<script>
+{
+const PAL=[
+ {id:'sunset',name:'Gün batımı',desc:'Sıcak turuncu, lacivert ve altın sarısı',p:'#EE6A2C',pd:'#FF8A4F',acc:'#FFB938',accInk:'#7A4A00',sup:'#24345E',bg:'#FFF8F1',bgd:'#1A1310',sf:'#FFFFFF',sfd:'#261D18',ink:'#24170E',inkd:'#FBEEE4',cats:['#2F6FB5','#EE6A2C','#23996B','#D0477E','#7B5A3C','#8C847D']},
+ {id:'terra',name:'Terrakota ve zeytin',desc:'Toprak tonları, Akdeniz köyü',p:'#C4532F',pd:'#E57A55',acc:'#7D9A3A',accInk:'#3E5212',sup:'#E9B44C',bg:'#FBF5EC',bgd:'#181511',sf:'#FFFDF9',sfd:'#242019',ink:'#2A1D14',inkd:'#F4ECE1',cats:['#3D6E8C','#C4532F','#6F8F2E','#B24A6B','#9A6B3F','#8A8076']},
+ {id:'aegean',name:'Ege',desc:'Turkuaz deniz ve mercan',p:'#0B95A0',pd:'#2FC1CB',acc:'#FF6F59',accInk:'#8A2414',sup:'#FFC94D',bg:'#F3FAFA',bgd:'#0C181A',sf:'#FFFFFF',sfd:'#142427',ink:'#10292C',inkd:'#E5F4F4',cats:['#2867C9','#FF6F59','#0B95A0','#C2468C','#B07A2C','#7F8E90']},
+ {id:'ocean',name:'Okyanus (mevcut mavi)',desc:'Logodaki mavi, turuncu vurgu',p:'#2567DE',pd:'#5B8EF0',acc:'#FF8A3D',accInk:'#8A3A00',sup:'#20B3A0',bg:'#F5F8FD',bgd:'#0D1220',sf:'#FFFFFF',sfd:'#161D2E',ink:'#111A2E',inkd:'#E8EEFA',cats:['#2567DE','#F06A3B','#1E9E78','#C8458A','#8D6A3F','#7D8597']},
+ {id:'apricot',name:'Lacivert ve kayısı',desc:'Derin lacivert, kayısı turuncusu',p:'#203A63',pd:'#8FB0E6',acc:'#FF9A55',accInk:'#8A3C00',sup:'#F2D27A',bg:'#FFFFFF',bgd:'#0D1422',sf:'#F7F5F2',sfd:'#18213A',ink:'#14203A',inkd:'#EAF0FA',cats:['#3B6FD1','#FF8A47','#2A9D7A','#C84A80','#A0743C','#808898']},
+];
+const FONTS=[
+ {id:'nunito',name:'Nunito',desc:'Yuvarlak ve sıcak, okunaklı',d:'Nunito',t:'Nunito',dw:900},
+ {id:'jakarta',name:'Plus Jakarta Sans',desc:'Modern ve temiz, ciddi ama samimi',d:'Plus Jakarta Sans',t:'Plus Jakarta Sans',dw:800},
+ {id:'outfit',name:'Outfit',desc:'Geometrik, ferah, şık',d:'Outfit',t:'Outfit',dw:700},
+ {id:'fredoka',name:'Fredoka + Nunito Sans',desc:'Oyuncu başlıklar, sade metin',d:'Fredoka',t:'Nunito Sans',dw:600},
+ {id:'baloo',name:'Baloo 2 + Nunito Sans',desc:'Tombul, neşeli başlıklar',d:'Baloo 2',t:'Nunito Sans',dw:800},
+];
+const RAD=[{id:'sharp',name:'Keskin',r:8,rb:8},{id:'soft',name:'Yumuşak',r:16,rb:12},{id:'round',name:'Yuvarlak',r:24,rb:999}];
+const THEMES=[{id:'light',name:'Açık'},{id:'dark',name:'Koyu'}];
+const CATN=['Ulaşım','Yeme-içme','Gezi','Etkinlik','Konaklama','Not'];
+let st={pal:'sunset',font:'nunito',rad:'soft',theme:'light'};
+try{const s=JSON.parse(localStorage.getItem('tripath-board')||'null');if(s)st={...st,...s}}catch(e){}
+
+const ICON={
+ plane:'<path d="M2 13l8-2 4-8h2l-2 8 6 1 2-2h1l-1 4 1 4h-1l-2-2-6 1 2 8h-2l-4-8-8-2z" fill="currentColor"/>',
+ food:'<path d="M7 2v9a3 3 0 0 0 2 2.8V22h2v-8.2A3 3 0 0 0 13 11V2h-2v7h-1V2H9v7H8V2zm10 0c-2 0-3 3-3 6v6h2v8h2V2z" fill="currentColor"/>',
+ sight:'<path d="M12 2l10 5v2H2V7zM4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z" fill="currentColor"/>',
+ event:'<path d="M3 6a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-3a3 3 0 0 0 0-6z" fill="currentColor"/>',
+ stay:'<path d="M2 20V5h2v9h7V8h7a4 4 0 0 1 4 4v8h-2v-3H4v3zm5-7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z" fill="currentColor"/>',
+ note:'<path d="M5 3h10l4 4v14H5zm9 1v4h4M8 12h8v2H8zm0 4h6v2H8z" fill="currentColor"/>',
+ home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z" fill="currentColor"/>',
+ compass:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor"/>',
+ book:'<path d="M4 4h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v15h-6a2 2 0 0 0-2 1 2 2 0 0 0-2-1H4z" fill="none" stroke="currentColor" stroke-width="2"/>',
+ plus:'<path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/>',
+ bulb:'<path d="M9 21h6v-2H9zm3-19a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" fill="currentColor"/>',
+ mail:'<path d="M3 5h18v14H3zm2 2v.5l7 4.5 7-4.5V7z" fill="currentColor"/>',
+ people:'<circle cx="9" cy="8" r="3.5" fill="currentColor"/><circle cx="17" cy="9" r="2.8" fill="currentColor"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6zm14-5.5c3 0 6 1.5 6 5.5h-5c0-2-.4-3.8-1-5.5z" fill="currentColor"/>',
+ pen:'<path d="M4 17l11-11 3 3-11 11H4zM16 5l2-2 3 3-2 2z" fill="currentColor"/>',
+ back:'<path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+ sun:'<circle cx="12" cy="12" r="5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></g>',
+};
+const ic=(k,extra='')=>`<svg viewBox="0 0 24 24" ${extra}>${ICON[k]}</svg>`;
+const CATI=['plane','food','sight','event','stay','note'];
+
+function mix(a,b,t){const h=x=>parseInt(x,16),pa=[1,3,5].map(i=>h(a.substr(i,2))),pb=[1,3,5].map(i=>h(b.substr(i,2)));return '#'+pa.map((v,i)=>Math.round(v+(pb[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+
+function vars(){
+ const P=PAL.find(x=>x.id===st.pal),F=FONTS.find(x=>x.id===st.font),R=RAD.find(x=>x.id===st.rad),dk=st.theme==='dark';
+ const bg=dk?P.bgd:P.bg,sf=dk?P.sfd:P.sf,ink=dk?P.inkd:P.ink,pr=dk?P.pd:P.p;
+ return {P,F,R,dk,css:`--a-bg:${bg};--a-surface:${sf};--a-ink:${ink};--a-primary:${pr};--a-primaryLightOnly:${P.p};--a-on:${dk&&st.pal==='apricot'?'#0D1422':'#fff'};--a-muted:${mix(ink,bg,.45)};--a-line:${mix(ink,bg,dk?.82:.88)};--a-elem:${mix(ink,bg,dk?.85:.93)};--a-soft:${mix(pr,bg,dk?.78:.88)};--a-accSoft:${mix(P.acc,bg,dk?.75:.8)};--a-accInk:${dk?mix(P.acc,'#ffffff',.35):P.accInk};--a-danger:${dk?'#F05252':'#D93636'};--a-font:'${F.t}',system-ui,sans-serif;--a-display:'${F.d}',system-ui,sans-serif;--a-dw:${F.dw};--a-shadow:${dk?'none':'0 2px 8px rgba(40,20,0,.07)'};--r:${R.r}px;--rb:${R.rb}px`};
+}
+
+// Illustrated covers: one scene per destination, painted from the palette.
+function cover(kind,w,h,P,round){
+ const id='g'+Math.random().toString(36).slice(2,8);
+ const sky1=mix(P.sup,'#ffffff',.55),sky2=mix(P.acc,'#ffffff',.25),deep=P.sup,warm=P.p;
+ let scene='';
+ if(kind==='rome'){scene=`<circle cx="${w*.72}" cy="${h*.42}" r="${h*.2}" fill="${mix(P.acc,'#fff',.2)}"/>
+ <path d="M0 ${h*.78} H${w} V${h} H0z" fill="${mix(warm,'#000',.25)}"/>
+ <g fill="${mix(warm,'#000',.05)}"><path d="M${w*.08} ${h*.78} V${h*.5} A${w*.18} ${h*.18} 0 0 1 ${w*.44} ${h*.5} V${h*.78}z"/>
+ <rect x="${w*.52}" y="${h*.55}" width="${w*.12}" height="${h*.23}"/><path d="M${w*.5} ${h*.55} L${w*.58} ${h*.42} L${w*.66} ${h*.55}z"/>
+ <rect x="${w*.72}" y="${h*.6}" width="${w*.22}" height="${h*.18}"/></g>
+ <g fill="${mix(warm,'#000',.35)}">${[0,1,2,3].map(i=>`<path d="M${w*(.12+i*.075)} ${h*.78} V${h*.62} a${w*.025} ${w*.025} 0 0 1 ${w*.05} 0 V${h*.78}z"/>`).join('')}</g>`}
+ else if(kind==='cappadocia'){scene=`<circle cx="${w*.2}" cy="${h*.35}" r="${h*.14}" fill="${mix(P.acc,'#fff',.3)}"/>
+ ${[[.55,.3,.09,warm],[.78,.22,.06,P.cats[3]],[.38,.18,.05,P.cats[0]]].map(([x,y,r,c])=>`<ellipse cx="${w*x}" cy="${h*y}" rx="${w*r}" ry="${w*r*1.15}" fill="${c}"/><rect x="${w*x-w*r*.3}" y="${h*y+w*r*1.2}" width="${w*r*.6}" height="${w*r*.45}" fill="${mix(c,'#000',.35)}"/>`).join('')}
+ <path d="M0 ${h} V${h*.7} Q${w*.1} ${h*.45} ${w*.18} ${h*.7} Q${w*.28} ${h*.4} ${w*.38} ${h*.72} Q${w*.5} ${h*.5} ${w*.6} ${h*.74} Q${w*.74} ${h*.42} ${w*.86} ${h*.72} Q${w*.95} ${h*.55} ${w} ${h*.7} V${h}z" fill="${mix(P.acc,'#7a4a2a',.55)}"/>
+ <path d="M0 ${h} V${h*.86} Q${w*.5} ${h*.76} ${w} ${h*.86} V${h}z" fill="${mix(P.acc,'#4a2a1a',.65)}"/>`}
+ else if(kind==='lisbon'){scene=`<circle cx="${w*.8}" cy="${h*.3}" r="${h*.13}" fill="#fff" opacity=".85"/>
+ <g>${[0,1,2,3,4,5].map(i=>`<rect x="${w*(.02+i*.16)}" y="${h*(.45+((i*37)%5)*.04)}" width="${w*.15}" height="${h}" fill="${[warm,P.acc,mix(P.sup,'#fff',.3),P.cats[2],mix(warm,'#fff',.4),P.cats[0]][i]}"/><rect x="${w*(.05+i*.16)}" y="${h*(.55+((i*37)%5)*.04)}" width="${w*.04}" height="${h*.06}" fill="#fff" opacity=".8"/><rect x="${w*(.1+i*.16)}" y="${h*(.55+((i*37)%5)*.04)}" width="${w*.04}" height="${h*.06}" fill="#fff" opacity=".8"/>`).join('')}</g>
+ <path d="M0 ${h*.84} Q${w*.25} ${h*.8} ${w*.5} ${h*.84} T${w} ${h*.84} V${h} H0z" fill="${mix(P.cats[0],'#000',.15)}"/>`}
+ else {scene=`<circle cx="${w*.3}" cy="${h*.38}" r="${h*.13}" fill="#fff" opacity=".8"/>
+ <g fill="${deep}">${[0,1,2,3,4,5,6].map(i=>{const x=w*(i/7),hh=h*(.25+((i*53)%4)*.06);return `<path d="M${x} ${h*.8} V${h*.8-hh} l${w/14} ${-h*.08} l${w/14} ${h*.08} V${h*.8}z"/>`}).join('')}</g>
+ <path d="M0 ${h*.8} H${w} V${h} H0z" fill="${mix(deep,'#000',.25)}"/><path d="M0 ${h*.87} Q${w*.3} ${h*.83} ${w*.6} ${h*.87} T${w} ${h*.87}" stroke="${mix(deep,'#fff',.5)}" stroke-width="2" fill="none"/>`}
+ return `<svg class="cover" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="height:${h}px;${round?`border-radius:${round};`:''}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#${id})"/>${scene}</svg>`;
+}
+
+const TRIPS=[
+ {k:'rome',t:'Roma kaçamağı',d:'12-16 Mart',cd:'12 gün kaldı',days:12,m:['S','E']},
+ {k:'cappadocia',t:'Kapadokya',d:'20-22 Nisan',cd:'51 gün kaldı',days:51,m:['S','E','A']},
+ {k:'lisbon',t:'Lizbon yazı',d:'4-11 Temmuz',cd:'4 ay kaldı',days:124,m:['E','S']},
+ {k:'amsterdam',t:'Amsterdam',d:'Ekim 2026',cd:'Tamamlandı',days:-1,m:['S']},
+];
+const memC=['#E4572E','#2E86AB','#7A9E3A'];
+const mem=(m)=>`<div class="mem">${m.map((x,i)=>`<i style="background:${memC[i%3]}">${x}</i>`).join('')}</div>`;
+const sb=()=>`<div class="sb"><span>9:41</span><span>●●● ▮</span></div>`;
+const tabbar=(on=0)=>`<div class="tabbar">${[['home','Geziler'],['compass','Keşfet'],['book','Blog']].map(([k,n],i)=>`<div class="${i===on?'on':''}">${ic(k)}${n}</div>`).join('')}</div>`;
+const phone=(inner,css)=>`<div class="phone"><div class="scr" style="${css}">${sb()}${inner}</div></div>`;
+
+function homes(V){
+ const {P,R}=V,r=R.r+'px';
+ const hdr=(title='Gezilerim')=>`<div class="hdr"><h3>${title}</h3><div class="row"><span class="pill">+ Yeni gezi</span><span class="av">S</span></div></div>`;
+ const A=`<div class="body">${hdr()}
+  ${TRIPS.slice(0,2).map(x=>`<div class="card">${cover(x.k,272,96,P)}<div class="ci"><h4>${x.t}</h4><div class="meta"><span>${x.d}</span>${mem(x.m)}</div><div class="meta" style="margin-top:6px"><span class="chip">${x.cd}</span><span>2 kişi · 5 gün</span></div></div></div>`).join('')}
+ </div>${tabbar()}`;
+ const n=TRIPS[0];
+ const B=`<div class="body">${hdr('Merhaba Serpil')}
+  <div class="hero">${cover(n.k,272,170,P)}<div class="cd"><b>12</b>gün</div><div class="hx"><h4>${n.t}</h4><div style="font-size:11.5px;opacity:.9">${n.d} · Erdem ile</div></div></div>
+  <div class="lbl">Yaklaşan</div>
+  ${TRIPS.slice(1,3).map(x=>`<div class="mini">${cover(x.k,54,44,P)}<div style="flex:1"><h5>${x.t}</h5><p>${x.d}</p></div><span class="chip">${x.cd}</span></div>`).join('')}
+ </div>${tabbar()}`;
+ const C=`<div class="body">${hdr()}
+  <div class="tl">${TRIPS.map((x,i)=>{const [dd,mm]=x.d.split(' ');return `<div class="tli"><div class="tld"><b>${dd.split('-')[0].replace('Ekim','')||'—'}</b>${mm||'Ekim'}</div><div class="tlr"><i style="${x.days<0?'background:var(--a-muted)':''}"></i></div><div class="tlc"><div class="card" style="${x.days<0?'opacity:.7':''}">${i<2?cover(x.k,200,54,P):''}<div class="ci" style="padding:7px 9px 8px"><h4 style="font-size:13.5px">${x.t}</h4><div class="meta"><span class="chip ${x.days<0?'':''}" style="${x.days<0?'background:var(--a-elem);color:var(--a-muted)':''}">${x.cd}</span>${mem(x.m)}</div></div></div></div></div>`}).join('')}</div>
+ </div>${tabbar()}`;
+ const D=`<div class="body"><div class="hdr"><div><div style="font-size:12px;color:var(--a-muted);font-weight:700">Salı, 2 Aralık</div><div class="greet">Nereye gidiyoruz,<br>Serpil?</div></div><span class="av" style="align-self:flex-start">S</span></div>
+  <div class="quick">${[['plus','Yeni gezi',P.cats[1]],['bulb','Fikir ekle',P.cats[2]],['mail','Davetler · 1',P.cats[0]]].map(([k,t,c])=>`<div><span style="background:${mix(c,V.dk?P.bgd:'#ffffff',V.dk?.7:.82)};color:${c}">${ic(k)}</span>${t}</div>`).join('')}</div>
+  <div class="weather">${ic('sun')}<div>Roma'da hafta sonu 18°, güneşli.<div style="font-weight:600;font-size:11.5px">Güneş kremsiz çıkma!</div></div></div>
+  <div class="lbl">Gezilerin</div>
+  <div class="scrollx">${TRIPS.slice(0,3).map(x=>`<div class="card">${cover(x.k,118,78,P)}<div class="ci" style="padding:7px 8px 9px"><h4 style="font-size:12.5px">${x.t}</h4><div class="meta"><span>${x.cd}</span></div></div></div>`).join('')}</div>
+ </div>${tabbar()}`;
+ return [[A,'A. Kartpostal kartlar','Her gezi büyük, illüstrasyonlu bir kart. Sade ve görsel.'],[B,'B. Öne çıkan gezi','Sıradaki gezi büyük geri sayımla en üstte, diğerleri altta.'],[C,'C. Zaman çizelgesi','Geziler takvim gibi alt alta, geçmiş geziler soluk.'],[D,'D. Karşılama paneli','Selam, hızlı eylemler, hava durumu ve kaydırılan gezi kartları.']];
+}
+
+function tripScreen(V){
+ const {P}=V;
+ const items=[[0,'Fiumicino → otel','Leonardo Express','10:20'],[2,'Kolezyum','Rezervasyonlu giriş','14:00'],[1,'Da Enzo al 29','Akşam yemeği','20:30']];
+ const it=([c,t,s,tm])=>`<div class="it"><span class="ico" style="background:${mix(P.cats[c],V.dk?P.bgd:'#ffffff',V.dk?.7:.84)};color:${P.cats[c]}">${ic(CATI[c])}</span><div><h6>${t}</h6><p>${s}</p></div><span class="t">${tm}</span></div>`;
+ const S=`<div class="body"><div class="navh"><svg viewBox="0 0 24 24">${ICON.back}</svg><h3>Roma kaçamağı</h3><svg viewBox="0 0 24 24">${ICON.people}</svg><svg viewBox="0 0 24 24">${ICON.pen}</svg></div>
+  <div class="meta" style="margin-top:-4px"><span style="font-weight:700">12-16 Mart</span><span class="chip">12 gün kaldı</span></div>
+  <div class="ttabs"><div class="on">Plan</div><div>Harita</div><div>Fikirler</div><div>Rezervasyonlar</div><div>Liste</div></div>
+  <div class="day"><div class="dayh"><b>1. gün · Perşembe</b><span>☀ 18°</span></div><div class="night">Bu gece: Hotel Artemide</div>${items.map(it).join('')}</div>
+  <div class="day"><div class="dayh"><b>2. gün · Cuma</b><span>☁ 15°</span></div>${it([3,'Opera di Roma','Konser · 2 bilet','19:30'])}</div>
+ </div>`;
+ const T=`<div class="body"><div class="navh"><svg viewBox="0 0 24 24">${ICON.back}</svg><h3>Roma kaçamağı</h3><svg viewBox="0 0 24 24">${ICON.people}</svg><svg viewBox="0 0 24 24">${ICON.pen}</svg></div>
+  <div class="hero" style="margin:0 -14px;border-radius:0">${cover('rome',300,120,P)}<div class="hx"><h4>12-16 Mart</h4></div></div>
+  <div class="ttabs"><div class="on">Plan</div><div>Harita</div><div>Fikirler</div><div>Rezervasyonlar</div><div>Liste</div></div>
+  <div class="day"><div class="dayh"><b>1. gün · Perşembe</b><span>☀ 18°</span></div><div class="night">Bu gece: Hotel Artemide</div>${items.map(it).join('')}</div>
+ </div>`;
+ return [[S,'Sade başlık','Başlık, tarih ve sekmeler. Daha çok gün sığar.'],[T,'Kapaklı başlık','Gezinin kapak görseli üstte, daha davetkar.']];
+}
+
+function comps(V){
+ const {P,F}=V;
+ return `<div class="cbox" style="${V.css}"><h3>Yazı ölçeği · ${F.name}</h3><p class="spec">Roma kaçamağı</p><p class="spec2">Kolezyum, rezervasyonlu giriş, saat 14:00.</p><p class="spec3">Küçük metin: 2 kişi · 5 gün · Erdem ekledi</p><div class="input">Örn: Yaz tatili</div></div>
+ <div class="cbox" style="${V.css}"><h3>Butonlar</h3><div class="btns"><span class="b p">Kaydet</span><span class="b o">Düzenle</span><span class="b g">Fikirlere ekle</span><span class="b d">Sil</span></div><div class="btns" style="margin-top:12px"><span class="chip">12 gün kaldı</span><span class="chip acc">Bu gece: Otel</span><span class="chip" style="background:var(--a-elem);color:var(--a-muted)">Tamamlandı</span></div></div>
+ <div class="cbox" style="${V.css}"><h3>Kategoriler</h3><div class="cats">${CATN.map((n,i)=>`<div class="cat"><span class="ico" style="background:${mix(P.cats[i],V.dk?P.bgd:'#ffffff',V.dk?.7:.84)};color:${P.cats[i]}">${ic(CATI[i])}</span>${n}</div>`).join('')}</div></div>
+ <div class="cbox" style="${V.css}"><h3>Onay penceresi</h3><div class="dlg"><h4>Geziyi sil</h4><p>Roma kaçamağı bütün günleri ve planlarıyla silinsin mi?</p><div class="btns"><span class="b c">İptal</span><span class="b d">Sil</span></div></div></div>
+ <div class="cbox" style="${V.css}"><h3>Hava durumu satırı</h3><div class="weather">${ic('sun')}<div>Cumartesi 18°, güneşli<div style="font-weight:600;font-size:12px">Güneş kremsiz çıkma!</div></div></div></div>`;
+}
+
+const fig=(html,css,t,s)=>`<figure>${phone(html,css)}<figcaption class="cap"><b>${t}</b><span>${s}</span></figcaption></figure>`;
+
+function render(){
+ const V=vars();
+ document.getElementById('homes').innerHTML=homes(V).map(([h,t,s])=>fig(h,V.css,t,s)).join('');
+ document.getElementById('trips').innerHTML=tripScreen(V).map(([h,t,s])=>fig(h,V.css,t,s)).join('');
+ document.getElementById('comps').innerHTML=comps(V);
+ const opt=(arr,key,el,fn)=>{document.getElementById(el).innerHTML=arr.map(o=>`<button type="button" class="opt" aria-pressed="${st[key]===o.id}" data-k="${key}" data-v="${o.id}">${fn(o)}</button>`).join('')};
+ opt(PAL,'pal','palOpts',o=>`<span class="sw"><i style="background:${o.p}"></i><i style="background:${o.sup}"></i><i style="background:${o.acc}"></i><i style="background:${o.bg};outline:1px solid #0001"></i></span><span><b>${o.name}</b><small>${o.desc}</small></span>`);
+ opt(FONTS,'font','fontOpts',o=>`<span class="fontname" style="font-family:'${o.d}';font-weight:${o.dw}">Ag</span><span><b style="font-family:'${o.d}'">${o.name}</b><small style="font-family:'${o.t}'">${o.desc}</small></span>`);
+ opt(RAD,'rad','radOpts',o=>`<span><b>${o.name}</b><small>${o.r}px</small></span>`);
+ opt(THEMES,'theme','themeOpts',o=>`<b>${o.name}</b>`);
+ const sum=`Palet: ${V.P.name}\nYazı tipi: ${V.F.name}\nKöşeler: ${V.R.name} (${V.R.r}px)\nAna sayfa: (A/B/C/D)\nGezi başlığı: (sade/kapaklı)`;
+ document.getElementById('sumText').textContent='Seçimleriniz burada toplanıyor. Ana sayfa ve gezi başlığı tercihinizi de ekleyip bana gönderin.';
+ document.getElementById('sumCode').textContent=sum;
+ try{localStorage.setItem('tripath-board',JSON.stringify(st))}catch(e){}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('.opt[data-k]');
+ if(b){st[b.dataset.k]=b.dataset.v;render();return}
+ if(e.target.id==='copyBtn'){const btn=e.target;navigator.clipboard?.writeText(document.getElementById('sumCode').textContent).then(()=>{btn.textContent='Kopyalandı'},()=>{btn.textContent='Kopyalanamadı, metni seçip kopyalayın'}).finally(()=>setTimeout(()=>btn.textContent='Özeti kopyala',2000))}
+});
+render();
+if(document.fonts)document.fonts.ready.then(render);
+}
+</script>
+
+</body>
+</html>
