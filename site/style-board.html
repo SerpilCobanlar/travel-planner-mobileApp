@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Nunito:wght@400;600;800;900&family=Plus+Jakarta+Sans:wght@400;600;800&family=Outfit:wght@400;600;800&family=Fredoka:wght@400;500;600;700&family=Nunito+Sans:wght@400;600;800&family=Baloo+2:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Nunito:wght@400;600;800;900&family=Plus+Jakarta+Sans:wght@400;600;800&family=Outfit:wght@400;600;700&family=Urbanist:wght@400;600;800&family=Lexend:wght@400;600;700&family=Sora:wght@400;600;700&family=Manrope:wght@400;600;800&family=Albert+Sans:wght@400;600;800&family=Red+Hat+Display:wght@400;600;800&family=Jost:wght@400;600;700&display=swap">
 <style>
 /* VOICE everyday: a design desk for a travel app, choices pinned up and compared
    IDEA a travel agency's style board: swatch cards, type specimens and phone proofs side by side
@@ -36,7 +36,8 @@ h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:
 .sw{display:flex;flex:none}
 .sw i{width:18px;height:28px;display:block}
 .sw i:first-child{border-radius:7px 0 0 7px}.sw i:last-child{border-radius:0 7px 7px 0}
-.fontname{font-size:22px;line-height:1;flex:none;width:44px;text-align:center}
+.fontname{font-size:24px;line-height:1;flex:none;width:44px;text-align:center}
+.trs{font-size:14px!important;color:var(--ink)!important;margin-top:2px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg .opt{justify-content:center;text-align:center;padding:8px 4px}
 .summary{font-size:14px;line-height:1.45}
@@ -157,8 +158,8 @@ figure{margin:0}
 <div class="band" style="padding-top:0">
 <div class="wrap">
   <aside class="controls">
-    <div class="group"><h2>Renk paleti</h2><p class="hint">Ana renk, destek rengi ve vurgu.</p><div class="opts" id="palOpts"></div></div>
-    <div class="group"><h2>Yazı tipi</h2><p class="hint">Hepsi ücretsiz Google yazı tipi, uygulamaya yeni build gerektirmeden eklenir.</p><div class="opts" id="fontOpts"></div></div>
+    <div class="group"><h2>Renk paleti</h2><p class="hint">Ana renk, destek rengi ve vurgu. İlk beşi turuncu ve turkuaz.</p><div class="opts" id="palOpts"></div></div>
+    <div class="group"><h2>Yazı tipi</h2><p class="hint">Hepsi ücretsiz Google yazı tipi. ğ, ş, ı ve İ harflerine bakın. İlk sekizi Outfit’e benzer geometrik yazı tipleri.</p><div class="opts" id="fontOpts"></div></div>
     <div class="group"><h2>Köşeler</h2><div class="seg" id="radOpts"></div></div>
     <div class="group"><h2>Telefon teması</h2><div class="seg" id="themeOpts" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div></div>
     <div class="group summary"><h2>Seçimimiz</h2><div id="sumText"></div><code id="sumCode"></code><button class="opt copy" id="copyBtn" type="button">Özeti kopyala</button></div>
@@ -181,24 +182,34 @@ figure{margin:0}
 <script>
 {
 const PAL=[
- {id:'sunset',name:'Gün batımı',desc:'Sıcak turuncu, lacivert ve altın sarısı',p:'#EE6A2C',pd:'#FF8A4F',acc:'#FFB938',accInk:'#7A4A00',sup:'#24345E',bg:'#FFF8F1',bgd:'#1A1310',sf:'#FFFFFF',sfd:'#261D18',ink:'#24170E',inkd:'#FBEEE4',cats:['#2F6FB5','#EE6A2C','#23996B','#D0477E','#7B5A3C','#8C847D']},
+ {id:'sunaegean',name:'Gün batımı ve Ege',desc:'Turuncu ana renk, turkuaz destek, kum sarısı',p:'#EE6A2C',pd:'#FF8A4F',acc:'#FFC24B',accInk:'#7A4A00',sup:'#0E9AA0',bg:'#FFF8F1',bgd:'#141413',sf:'#FFFFFF',sfd:'#22201D',ink:'#22170F',inkd:'#F8EEE6',cats:['#0E8F96','#EE6A2C','#2E9E5B','#D0477E','#8A6440','#8C847D']},
+ {id:'coralteal',name:'Mercan ve petrol',desc:'Canlı mercan, koyu petrol yeşili, nane',p:'#FF6542',pd:'#FF8566',acc:'#7ED9C3',accInk:'#0B5547',sup:'#0F6E74',bg:'#FFFAF6',bgd:'#0F1717',sf:'#FFFFFF',sfd:'#1A2424',ink:'#1C1A18',inkd:'#EEF5F3',cats:['#0F6E74','#FF6542','#3A9B5C','#C8458A','#9A6B3F','#86817C']},
+ {id:'tealtangerine',name:'Turkuaz ve mandalina',desc:'Turkuaz ana renk, mandalina vurgu',p:'#0B8F99',pd:'#2EC0C9',acc:'#FF8A2A',accInk:'#7A3A00',sup:'#F7C948',bg:'#F4FAF9',bgd:'#0C1819',sf:'#FFFFFF',sfd:'#142426',ink:'#0F2628',inkd:'#E3F3F2',cats:['#2C6FC9','#FF8A2A','#0B8F99','#C2468C','#A6772E','#7F8E90']},
+ {id:'apricotpetrol',name:'Kayısı ve petrol',desc:'Yumuşak kayısı, derin petrol, krem zemin',p:'#E8772E',pd:'#FF9A5C',acc:'#2BB3A3',accInk:'#0B5048',sup:'#174F57',bg:'#FBF6EE',bgd:'#121615',sf:'#FFFDF9',sfd:'#1D2322',ink:'#20211F',inkd:'#F1EEE7',cats:['#174F57','#E8772E','#2BB3A3','#B9497A','#94683A','#87827A']},
+ {id:'citrus',name:'Narenciye ve deniz',desc:'Parlak turuncu ve camgöbeği, en enerjik',p:'#FF7417',pd:'#FF9445',acc:'#00B7B7',accInk:'#005A5A',sup:'#163A5F',bg:'#FFFFFF',bgd:'#101418',sf:'#FFF7F0',sfd:'#1B2128',ink:'#16202B',inkd:'#EEF3F7',cats:['#1E6FC8','#FF7417','#00A3A3','#D0457F','#9E6E3A','#7F8794']},
+ {id:'sunset',name:'Gün batımı',desc:'Sıcak turuncu, lacivert ve altın sarısı (ilk seçiminiz)',p:'#EE6A2C',pd:'#FF8A4F',acc:'#FFB938',accInk:'#7A4A00',sup:'#24345E',bg:'#FFF8F1',bgd:'#1A1310',sf:'#FFFFFF',sfd:'#261D18',ink:'#24170E',inkd:'#FBEEE4',cats:['#2F6FB5','#EE6A2C','#23996B','#D0477E','#7B5A3C','#8C847D']},
  {id:'terra',name:'Terrakota ve zeytin',desc:'Toprak tonları, Akdeniz köyü',p:'#C4532F',pd:'#E57A55',acc:'#7D9A3A',accInk:'#3E5212',sup:'#E9B44C',bg:'#FBF5EC',bgd:'#181511',sf:'#FFFDF9',sfd:'#242019',ink:'#2A1D14',inkd:'#F4ECE1',cats:['#3D6E8C','#C4532F','#6F8F2E','#B24A6B','#9A6B3F','#8A8076']},
  {id:'aegean',name:'Ege',desc:'Turkuaz deniz ve mercan',p:'#0B95A0',pd:'#2FC1CB',acc:'#FF6F59',accInk:'#8A2414',sup:'#FFC94D',bg:'#F3FAFA',bgd:'#0C181A',sf:'#FFFFFF',sfd:'#142427',ink:'#10292C',inkd:'#E5F4F4',cats:['#2867C9','#FF6F59','#0B95A0','#C2468C','#B07A2C','#7F8E90']},
  {id:'ocean',name:'Okyanus (mevcut mavi)',desc:'Logodaki mavi, turuncu vurgu',p:'#2567DE',pd:'#5B8EF0',acc:'#FF8A3D',accInk:'#8A3A00',sup:'#20B3A0',bg:'#F5F8FD',bgd:'#0D1220',sf:'#FFFFFF',sfd:'#161D2E',ink:'#111A2E',inkd:'#E8EEFA',cats:['#2567DE','#F06A3B','#1E9E78','#C8458A','#8D6A3F','#7D8597']},
  {id:'apricot',name:'Lacivert ve kayısı',desc:'Derin lacivert, kayısı turuncusu',p:'#203A63',pd:'#8FB0E6',acc:'#FF9A55',accInk:'#8A3C00',sup:'#F2D27A',bg:'#FFFFFF',bgd:'#0D1422',sf:'#F7F5F2',sfd:'#18213A',ink:'#14203A',inkd:'#EAF0FA',cats:['#3B6FD1','#FF8A47','#2A9D7A','#C84A80','#A0743C','#808898']},
 ];
 const FONTS=[
- {id:'nunito',name:'Nunito',desc:'Yuvarlak ve sıcak, okunaklı',d:'Nunito',t:'Nunito',dw:900},
- {id:'jakarta',name:'Plus Jakarta Sans',desc:'Modern ve temiz, ciddi ama samimi',d:'Plus Jakarta Sans',t:'Plus Jakarta Sans',dw:800},
- {id:'outfit',name:'Outfit',desc:'Geometrik, ferah, şık',d:'Outfit',t:'Outfit',dw:700},
- {id:'fredoka',name:'Fredoka + Nunito Sans',desc:'Oyuncu başlıklar, sade metin',d:'Fredoka',t:'Nunito Sans',dw:600},
- {id:'baloo',name:'Baloo 2 + Nunito Sans',desc:'Tombul, neşeli başlıklar',d:'Baloo 2',t:'Nunito Sans',dw:800},
+ {id:'outfit',name:'Outfit',desc:'İlk seçiminiz: geometrik, ferah',d:'Outfit',t:'Outfit',dw:700},
+ {id:'urbanist',name:'Urbanist',desc:'Outfit gibi geometrik, daha yumuşak',d:'Urbanist',t:'Urbanist',dw:800},
+ {id:'lexend',name:'Lexend',desc:'Geniş harfler, çok okunaklı',d:'Lexend',t:'Lexend',dw:700},
+ {id:'sora',name:'Sora',desc:'Modern, teknolojik ama sıcak',d:'Sora',t:'Sora',dw:700},
+ {id:'manrope',name:'Manrope',desc:'Sade ve dengeli',d:'Manrope',t:'Manrope',dw:800},
+ {id:'albert',name:'Albert Sans',desc:'İskandinav sadeliği, düz ve net',d:'Albert Sans',t:'Albert Sans',dw:800},
+ {id:'redhat',name:'Red Hat Display',desc:'Yuvarlak hatlı, karakterli başlıklar',d:'Red Hat Display',t:'Red Hat Display',dw:800},
+ {id:'jost',name:'Jost',desc:'Futura esintili, zarif geometrik',d:'Jost',t:'Jost',dw:700},
+ {id:'nunito',name:'Nunito',desc:'Yuvarlak ve sıcak',d:'Nunito',t:'Nunito',dw:900},
+ {id:'jakarta',name:'Plus Jakarta Sans',desc:'Modern ve temiz',d:'Plus Jakarta Sans',t:'Plus Jakarta Sans',dw:800},
 ];
 const RAD=[{id:'sharp',name:'Keskin',r:8,rb:8},{id:'soft',name:'Yumuşak',r:16,rb:12},{id:'round',name:'Yuvarlak',r:24,rb:999}];
 const THEMES=[{id:'light',name:'Açık'},{id:'dark',name:'Koyu'}];
 const CATN=['Ulaşım','Yeme-içme','Gezi','Etkinlik','Konaklama','Not'];
-let st={pal:'sunset',font:'nunito',rad:'soft',theme:'light'};
-try{const s=JSON.parse(localStorage.getItem('tripath-board')||'null');if(s)st={...st,...s}}catch(e){}
+let st={pal:'sunaegean',font:'outfit',rad:'soft',theme:'light'};
+try{const s=JSON.parse(localStorage.getItem('tripath-board-2')||'null');if(s)st={...st,...s}}catch(e){}
 
 const ICON={
  plane:'<path d="M2 13l8-2 4-8h2l-2 8 6 1 2-2h1l-1 4 1 4h-1l-2-2-6 1 2 8h-2l-4-8-8-2z" fill="currentColor"/>',
@@ -309,7 +320,7 @@ function tripScreen(V){
 
 function comps(V){
  const {P,F}=V;
- return `<div class="cbox" style="${V.css}"><h3>Yazı ölçeği · ${F.name}</h3><p class="spec">Roma kaçamağı</p><p class="spec2">Kolezyum, rezervasyonlu giriş, saat 14:00.</p><p class="spec3">Küçük metin: 2 kişi · 5 gün · Erdem ekledi</p><div class="input">Örn: Yaz tatili</div></div>
+ return `<div class="cbox" style="${V.css}"><h3>Yazı ölçeği · ${F.name}</h3><p class="spec">Roma kaçamağı</p><p class="spec2" style="font-family:var(--a-display);font-weight:var(--a-dw);font-size:20px">Dağ evi, Göğüş Tepesi, Iğdır, İğneada</p><p class="spec2">Kolezyum, rezervasyonlu giriş, saat 14:00.</p><p class="spec3">Küçük metin: 2 kişi · 5 gün · Erdem ekledi</p><div class="input">Örn: Yaz tatili</div></div>
  <div class="cbox" style="${V.css}"><h3>Butonlar</h3><div class="btns"><span class="b p">Kaydet</span><span class="b o">Düzenle</span><span class="b g">Fikirlere ekle</span><span class="b d">Sil</span></div><div class="btns" style="margin-top:12px"><span class="chip">12 gün kaldı</span><span class="chip acc">Bu gece: Otel</span><span class="chip" style="background:var(--a-elem);color:var(--a-muted)">Tamamlandı</span></div></div>
  <div class="cbox" style="${V.css}"><h3>Kategoriler</h3><div class="cats">${CATN.map((n,i)=>`<div class="cat"><span class="ico" style="background:${mix(P.cats[i],V.dk?P.bgd:'#ffffff',V.dk?.7:.84)};color:${P.cats[i]}">${ic(CATI[i])}</span>${n}</div>`).join('')}</div></div>
  <div class="cbox" style="${V.css}"><h3>Onay penceresi</h3><div class="dlg"><h4>Geziyi sil</h4><p>Roma kaçamağı bütün günleri ve planlarıyla silinsin mi?</p><div class="btns"><span class="b c">İptal</span><span class="b d">Sil</span></div></div></div>
@@ -325,13 +336,13 @@ function render(){
  document.getElementById('comps').innerHTML=comps(V);
  const opt=(arr,key,el,fn)=>{document.getElementById(el).innerHTML=arr.map(o=>`<button type="button" class="opt" aria-pressed="${st[key]===o.id}" data-k="${key}" data-v="${o.id}">${fn(o)}</button>`).join('')};
  opt(PAL,'pal','palOpts',o=>`<span class="sw"><i style="background:${o.p}"></i><i style="background:${o.sup}"></i><i style="background:${o.acc}"></i><i style="background:${o.bg};outline:1px solid #0001"></i></span><span><b>${o.name}</b><small>${o.desc}</small></span>`);
- opt(FONTS,'font','fontOpts',o=>`<span class="fontname" style="font-family:'${o.d}';font-weight:${o.dw}">Ag</span><span><b style="font-family:'${o.d}'">${o.name}</b><small style="font-family:'${o.t}'">${o.desc}</small></span>`);
+ opt(FONTS,'font','fontOpts',o=>`<span class="fontname" style="font-family:'${o.d}';font-weight:${o.dw}">ğş</span><span><b style="font-family:'${o.d}'">${o.name}</b><small style="font-family:'${o.t}'">${o.desc}</small><small class="trs" style="font-family:'${o.t}'">Dağ, göğüş, ılık, İğneada</small></span>`);
  opt(RAD,'rad','radOpts',o=>`<span><b>${o.name}</b><small>${o.r}px</small></span>`);
  opt(THEMES,'theme','themeOpts',o=>`<b>${o.name}</b>`);
  const sum=`Palet: ${V.P.name}\nYazı tipi: ${V.F.name}\nKöşeler: ${V.R.name} (${V.R.r}px)\nAna sayfa: (A/B/C/D)\nGezi başlığı: (sade/kapaklı)`;
  document.getElementById('sumText').textContent='Seçimleriniz burada toplanıyor. Ana sayfa ve gezi başlığı tercihinizi de ekleyip bana gönderin.';
  document.getElementById('sumCode').textContent=sum;
- try{localStorage.setItem('tripath-board',JSON.stringify(st))}catch(e){}
+ try{localStorage.setItem('tripath-board-2',JSON.stringify(st))}catch(e){}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('.opt[data-k]');
