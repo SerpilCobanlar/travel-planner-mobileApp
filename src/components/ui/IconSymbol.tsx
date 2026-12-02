@@ -29,6 +29,11 @@ const MAPPING = {
   'location.fill': 'my-location',
   'magnifyingglass': 'search',
   'line.3.horizontal': 'drag-handle',
+  'calendar.day.timeline.left': 'event-note',
+  'lightbulb': 'lightbulb',
+  'ticket': 'confirmation-number',
+  'checklist': 'checklist',
+  'person.2.fill': 'group',
 } as Record<string, keyof typeof MaterialIcons.glyphMap>;
 
 export type IconSymbolName = keyof typeof MAPPING | string;

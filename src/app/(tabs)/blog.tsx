@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SymbolView, SymbolViewProps } from 'expo-symbols';
+import { ProfileButton } from '@/components/ProfileButton';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { useTranslation, TranslationKey } from '@/localization';
@@ -38,6 +39,13 @@ export default function BlogScreen() {
 
   return (
     <Screen scrollable safeArea>
+      <View style={styles.header}>
+        <ThemedText type="title" style={styles.headerTitle}>
+          {t('tabs.blog')}
+        </ThemedText>
+        <ProfileButton />
+      </View>
+
       <View style={styles.hero}>
         <View style={[styles.heroIcon, { backgroundColor: theme.primary + '1A' }]}>
           <SymbolView
@@ -82,9 +90,18 @@ export default function BlogScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  headerTitle: {
+    fontSize: 24,
+  },
   hero: {
     alignItems: 'center',
-    marginTop: 32,
+    marginTop: 16,
     marginBottom: 32,
   },
   heroIcon: {

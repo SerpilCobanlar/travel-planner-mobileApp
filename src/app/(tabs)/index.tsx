@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert, RefreshControl } from 'react-native';
+import { View, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import TripCard from '@/components/TripCard';
@@ -11,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { TripListItem, useTrips } from '@/lib/queries/trips';
 import { memberErrorKey, useReceivedInvitations, useRespondToInvitation } from '@/lib/queries/members';
+import { PROFILE_BUTTON_SIZE, ProfileButton } from '@/components/ProfileButton';
 import { InvitationCard } from '@/components/InvitationCard';
 import type { ReceivedInvitation } from '@/lib/tripInvitations';
 
@@ -45,11 +47,11 @@ export default function HomeScreen() {
   const answer = (invitation: ReceivedInvitation, accept: boolean) =>
     respond.mutate(
       { invitationId: invitation.id, accept },
-      { onError: (err) => Alert.alert(t('auth.error'), t(memberErrorKey(err))) }
+      { onError: (err) => showDialog(t('auth.error'), t(memberErrorKey(err))) }
     );
 
   const confirmDecline = (invitation: ReceivedInvitation) =>
-    Alert.alert(
+    showDialog(
       t('members.declineConfirmTitle'),
       t('members.declineConfirmMessage').replace('{trip}', invitation.tripTitle),
       [
@@ -104,13 +106,16 @@ export default function HomeScreen() {
           <ThemedText style={styles.headerTitle} type="title">
             Tripath
           </ThemedText>
-          {user && (
-            <Button
-              title={`+ ${t('trip.newTrip')}`}
-              onPress={() => router.push('/trips/new')}
-              style={styles.newTripButton}
-            />
-          )}
+          <View style={styles.headerActions}>
+            {user && (
+              <Button
+                title={`+ ${t('trip.newTrip')}`}
+                onPress={() => router.push('/trips/new')}
+                style={styles.newTripButton}
+              />
+            )}
+            <ProfileButton />
+          </View>
         </View>
 
         <View style={styles.tabsContainer}>
@@ -184,9 +189,16 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  // Pill as tall as the profile avatar beside it.
   newTripButton: {
-    paddingVertical: 8,
+    height: PROFILE_BUTTON_SIZE,
     paddingHorizontal: 16,
+    borderRadius: PROFILE_BUTTON_SIZE / 2,
   },
   tabsContainer: {
     flexDirection: 'row',

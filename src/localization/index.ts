@@ -58,7 +58,7 @@ export const dictionaries = {
       settings: 'Ayarlar',
       theme: 'Tema',
       themeSystem: 'Sistem',
-      themeSystemCurrent: 'Sistem • Şu an {mode}',
+      themeSystemCurrent: 'Telefonun temasını kullan • Şu an {mode}',
       themeLight: 'Açık',
       themeDark: 'Koyu',
       language: 'Dil',
@@ -73,6 +73,7 @@ export const dictionaries = {
     // Common
     common: {
       loading: 'Yükleniyor...',
+      ok: 'Tamam',
       continue: 'Devam et',
       noPermission: 'Bu işlem için yetkiniz yok ya da kayıt artık mevcut değil.',
       emptyTrips: 'Henüz herkese açık bir gezi planı bulunmuyor.',
@@ -172,6 +173,24 @@ export const dictionaries = {
       locationDenied: 'Konumunu haritada göstermek için konum izni gerekiyor.',
       locationError: 'Konumun alınamadı. Lütfen tekrar dene.',
       locationServicesOff: 'Telefonunun konum servisi kapalı. Konumunu görmek için ayarlardan konumu aç.',
+    },
+    // Trip screen tabs (#68)
+    tripTabs: {
+      plan: 'Plan',
+      map: 'Harita',
+      ideas: 'Fikirler',
+      reservations: 'Rezervasyonlar',
+      list: 'Liste',
+      members: 'Üyeler',
+      edit: 'Geziyi düzenle',
+      mapTitle: 'Gezinin haritası',
+      mapText: 'Kaydettiğin bütün yerler kategorilerine göre tek haritada: yemek, konaklama, gezilecek yerler ve ulaşım. Filtrele, yol tarifi al, Google Maps’te aç.',
+      ideasTitle: 'Fikir havuzu',
+      ideasText: 'Gitmek istediğiniz yerleri günlere bağlamadan biriktirin, sonra günlere dağıtın. Kimin eklediği görünür, istersen kendine özel fikir de ekleyebilirsin.',
+      reservationsTitle: 'Rezervasyonlar',
+      reservationsText: 'Uçak ve otobüs biletleri, konaklama ve etkinlikler belgeleriyle birlikte tek yerde. Kapı numarası, PNR veya otel adresi hep elinin altında.',
+      listTitle: 'Ortak liste',
+      listText: 'Valizini ve yapılacakları birlikte hazırlayın: pasaport, adaptör, müze kartı. Kimin neyi üstlendiği görünür.',
     },
     // Trip
     trip: {
@@ -350,7 +369,7 @@ export const dictionaries = {
       settings: 'Settings',
       theme: 'Theme',
       themeSystem: 'System',
-      themeSystemCurrent: 'System • Currently {mode}',
+      themeSystemCurrent: 'Use phone setting • Currently {mode}',
       themeLight: 'Light',
       themeDark: 'Dark',
       language: 'Language',
@@ -365,6 +384,7 @@ export const dictionaries = {
     // Common
     common: {
       loading: 'Loading...',
+      ok: 'OK',
       continue: 'Continue',
       noPermission: 'You do not have permission for this, or the record no longer exists.',
       emptyTrips: 'There are no public trip plans yet.',
@@ -464,6 +484,24 @@ export const dictionaries = {
       locationDenied: 'Location permission is needed to show where you are on the map.',
       locationError: "Couldn't get your location. Please try again.",
       locationServicesOff: "Your phone's location is turned off. Turn it on in settings to see where you are.",
+    },
+    // Trip screen tabs (#68)
+    tripTabs: {
+      plan: 'Plan',
+      map: 'Map',
+      ideas: 'Ideas',
+      reservations: 'Reservations',
+      list: 'List',
+      members: 'Members',
+      edit: 'Edit trip',
+      mapTitle: 'Trip map',
+      mapText: 'Every place you saved on one map, by category: food, stays, sights and transport. Filter, get directions, open in Google Maps.',
+      ideasTitle: 'Idea pool',
+      ideasText: 'Collect the places you want to go without tying them to a day, then spread them across your days. See who added what, or keep an idea just for yourself.',
+      reservationsTitle: 'Reservations',
+      reservationsText: 'Flight and bus tickets, stays and events with their documents in one place. Gate number, booking code or hotel address always at hand.',
+      listTitle: 'Shared list',
+      listText: 'Pack and prepare together: passport, adapter, museum pass. See who is taking care of what.',
     },
     // Trip
     trip: {

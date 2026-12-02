@@ -1,9 +1,11 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import type { Camera as CameraRef, ShapeSource } from '@rnmapbox/maps';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
+import { ProfileButton } from '@/components/ProfileButton';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import TripCard from '@/components/TripCard';
@@ -154,18 +156,18 @@ export default function DiscoverScreen() {
     try {
       const result = await getUserLocation();
       if (result.status === 'denied') {
-        Alert.alert(t('discover.myLocation'), t('discover.locationDenied'));
+        showDialog(t('discover.myLocation'), t('discover.locationDenied'));
         return;
       }
       if (result.status === 'services-off') {
-        Alert.alert(t('discover.myLocation'), t('discover.locationServicesOff'));
+        showDialog(t('discover.myLocation'), t('discover.locationServicesOff'));
         return;
       }
       setShowUserLocation(true);
       focusMap(result.coordinate, FOCUS_ZOOM, sheetHeight.get());
     } catch (error) {
       console.error('DISCOVER_LOCATION_ERROR', error);
-      Alert.alert(t('discover.myLocation'), t('discover.locationError'));
+      showDialog(t('discover.myLocation'), t('discover.locationError'));
     } finally {
       setLocating(false);
     }
@@ -318,6 +320,8 @@ export default function DiscoverScreen() {
           </Mapbox.ShapeSource>
         </Mapbox.MapView>
 
+        <ProfileButton style={styles.profileButton} />
+
         <Pressable
           onPress={goToMyLocation}
           accessibilityRole="button"
@@ -380,9 +384,14 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
-  locationButton: {
+  profileButton: {
     position: 'absolute',
     top: 12,
+    right: 14,
+  },
+  locationButton: {
+    position: 'absolute',
+    top: 64,
     right: 12,
     width: 44,
     height: 44,

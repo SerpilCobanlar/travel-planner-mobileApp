@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { showDialog } from '@/components/ui/Dialog';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
@@ -7,7 +8,15 @@ import { TripForm } from '@/components/TripForm';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabaseClient';
-import { useInvalidateTrip, useTrip } from '@/lib/queries/trips';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/Button';
+import {
+  NoRowsAffectedError,
+  useDeleteTrip,
+  useInvalidateTrip,
+  useMyTripRole,
+  useTrip,
+} from '@/lib/queries/trips';
 import { toTripColumns, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
 
 export default function EditTripScreen() {
@@ -16,6 +25,9 @@ export default function EditTripScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const invalidateTrip = useInvalidateTrip();
+  const { user } = useAuth();
+  const roleQuery = useMyTripRole(id, user?.id);
+  const deleteTrip = useDeleteTrip();
 
   // Usually already cached by the trip screen.
   const tripQuery = useTrip(id);
@@ -67,11 +79,52 @@ export default function EditTripScreen() {
     }
   };
 
+  // Moved here from the trip screen when it got tabs (#68). Owner only.
+  const handleDelete = () => {
+    showDialog(t('trip.deleteConfirmTitle'), t('trip.deleteConfirmMessage'), [
+      { text: t('trip.cancel'), style: 'cancel' },
+      {
+        text: t('trip.delete'),
+        style: 'destructive',
+        onPress: () => {
+          if (deleteTrip.isPending || !id) return;
+          deleteTrip.mutate(id, {
+            onSuccess: () => {
+              router.dismissAll();
+              router.replace('/(tabs)');
+            },
+            onError: (err) => {
+              if (err instanceof NoRowsAffectedError) {
+                showDialog(t('auth.error'), t('common.noPermission'));
+              } else {
+                console.error('DELETE_TRIP_ERROR', err);
+                showDialog(t('auth.error'), t('trip.deleteError'));
+              }
+            },
+          });
+        },
+      },
+    ]);
+  };
+
   return (
     <Screen scrollable safeArea="bottom" padded={false}>
       <Stack.Screen options={{ title: t('trip.editTrip') }} />
       {initialValues ? (
-        <TripForm defaultValues={initialValues} submitLabel={t('trip.saveChanges')} onSubmit={handleUpdate} />
+        <>
+          <TripForm defaultValues={initialValues} submitLabel={t('trip.saveChanges')} onSubmit={handleUpdate} />
+          {roleQuery.data === 'owner' && (
+            <Button
+              title={deleteTrip.isPending ? t('common.loading') : t('trip.deleteTrip')}
+              onPress={handleDelete}
+              disabled={deleteTrip.isPending}
+              variant="ghost"
+              icon="trash"
+              style={styles.deleteButton}
+              textStyle={{ color: theme.error }}
+            />
+          )}
+        </>
       ) : (
         <View style={styles.center}>
           {loadError ? (
@@ -96,5 +149,9 @@ const styles = StyleSheet.create({
   },
   errorText: {
     textAlign: 'center',
+  },
+  deleteButton: {
+    marginHorizontal: 16,
+    marginBottom: 24,
   },
 });
