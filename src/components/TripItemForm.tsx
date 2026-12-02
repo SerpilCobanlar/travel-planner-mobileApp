@@ -7,6 +7,8 @@ import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { RelativePathString, useFocusEffect, useRouter } from 'expo-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
+import { categoryForType, iconForType } from '@/constants/categories';
 import { ThemedText } from '@/components/themed-text';
 import { TextInput } from '@/components/ui/TextInput';
 import { Button } from '@/components/ui/Button';
@@ -126,19 +128,21 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit }: TripItemF
           >
             {ITEM_TYPES.map((type) => {
               const isSelected = field.value === type;
+              const color = categoryForType(type).color;
               return (
                 <TouchableOpacity
                   key={type}
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: isSelected ? theme.primary : theme.border,
-                      borderColor: isSelected ? theme.primary : 'transparent',
+                      backgroundColor: isSelected ? color : theme.backgroundElement,
+                      borderColor: isSelected ? color : theme.border,
                     },
                   ]}
                   onPress={() => field.onChange(type)}
                 >
-                  <ThemedText style={[styles.chipText, { color: isSelected ? theme.background : theme.text }]}>
+                  <CategoryIconView icon={iconForType(type)} size={16} color={isSelected ? '#FFFFFF' : color} filled={isSelected} />
+                  <ThemedText style={[styles.chipText, { color: isSelected ? '#FFFFFF' : theme.text }]}>
                     {t(`item.types.${type}` as TranslationKey)}
                   </ThemedText>
                 </TouchableOpacity>
@@ -254,9 +258,12 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit }: TripItemF
 
         {hasLocation && placeName ? (
           <View style={styles.placeInfo}>
-            <ThemedText type="smallBold" numberOfLines={1}>
-              📍 {placeName}
-            </ThemedText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <IconSymbol name="mappin" size={16} color={theme.primary} filled />
+              <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {placeName}
+              </ThemedText>
+            </View>
             {placeAddress ? (
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                 {placeAddress}
@@ -295,7 +302,7 @@ const styles = StyleSheet.create({
   },
   errorContainer: {
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     marginBottom: 16,
   },
   errorText: {
@@ -324,14 +331,17 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   chip: {
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 999,
     borderWidth: 1,
   },
   chipText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   locationContainer: {
     marginBottom: 16,

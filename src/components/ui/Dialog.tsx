@@ -62,7 +62,7 @@ export function DialogHost() {
     >
       <Pressable style={styles.backdrop} onPress={() => dismissButton && press(dismissButton)}>
         {current && (
-          <Pressable style={[styles.card, { backgroundColor: theme.background }]} accessibilityRole="alert">
+          <Pressable style={[styles.card, { backgroundColor: theme.surface }]} accessibilityRole="alert">
             <ThemedText type="subtitle" style={styles.title}>
               {current.title}
             </ThemedText>
@@ -93,7 +93,7 @@ export function DialogHost() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: isCancel ? theme.text : '#fff' }}>
+                    <ThemedText type="smallBold" style={{ color: isCancel ? theme.text : isDestructive ? '#fff' : theme.onPrimary }}>
                       {button.text}
                     </ThemedText>
                   </Pressable>
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   },
   button: {
     height: 44,
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,

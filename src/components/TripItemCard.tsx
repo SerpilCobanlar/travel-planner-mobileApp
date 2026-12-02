@@ -3,6 +3,8 @@ import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { showDialog } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { ThemedText } from '@/components/themed-text';
+import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
+import { categoryForType, iconForType } from '@/constants/categories';
 import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,6 +41,8 @@ export default function TripItemCard({
   const typeTranslationKey = `item.types.${item.type}` as TranslationKey;
   const translatedType = t(typeTranslationKey);
 
+  const category = categoryForType(item.type);
+
   const timeString = formatTimeRange(item.start_at, item.end_at);
 
   const handleDelete = () => {
@@ -69,8 +73,9 @@ export default function TripItemCard({
               </ThemedText>
             </View>
           ) : null}
-          <View style={[styles.badge, { backgroundColor: theme.primary + '20' }]}>
-            <ThemedText style={[styles.badgeText, { color: theme.primary }]}>
+          <View style={[styles.badge, { backgroundColor: category.color + '1F' }]}>
+            <CategoryIconView icon={iconForType(item.type)} size={14} color={category.color} filled />
+            <ThemedText style={[styles.badgeText, { color: category.color }]}>
               {translatedType}
             </ThemedText>
           </View>
@@ -98,12 +103,13 @@ export default function TripItemCard({
 
       {/* Footer for Metadata and Actions */}
       {((item.latitude !== null && item.longitude !== null) || canEdit) && (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { borderTopColor: theme.border }]}>
           <View style={styles.footerLeft}>
             {item.latitude !== null && item.longitude !== null && (
-              <View style={[styles.badge, { backgroundColor: theme.primary + '10' }]}>
-                <ThemedText style={[styles.badgeText, { color: theme.primary }]} numberOfLines={1}>
-                  📍 {readPlace(item.details)?.name ?? t('item.locationAdded')}
+              <View style={[styles.badge, { backgroundColor: theme.primarySoft }]}>
+                <IconSymbol name="mappin" size={14} color={theme.primary} />
+                <ThemedText style={[styles.badgeText, styles.badgeTextShrink, { color: theme.primary }]} numberOfLines={1}>
+                  {readPlace(item.details)?.name ?? t('item.locationAdded')}
                 </ThemedText>
               </View>
             )}
@@ -160,20 +166,26 @@ const styles = StyleSheet.create({
   timeBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   timeText: {
     fontSize: 12,
     fontWeight: '700',
   },
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   badgeText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  badgeTextShrink: {
+    flexShrink: 1,
   },
   actions: {
     flexDirection: 'row',
@@ -199,7 +211,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e5e5e5', // we can rely on theme in a more complex setup, but hairlineWidth is subtle
   },
   footerLeft: {
     marginRight: 8,

@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, StyleSheet, ViewProps } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
-import { BorderRadius } from '@/constants/theme';
+import { elevation, Radii } from '@/constants/theme';
+import { usePreferences } from '@/context/PreferencesContext';
 
 interface CardProps extends ViewProps {
   children: React.ReactNode;
@@ -10,12 +11,14 @@ interface CardProps extends ViewProps {
 
 export function Card({ children, padded = true, style, ...props }: CardProps) {
   const theme = useTheme();
+  const { activeTheme } = usePreferences();
 
   return (
     <View 
       style={[
         styles.card,
-        { backgroundColor: theme.backgroundElement },
+        { backgroundColor: theme.surface },
+        elevation(activeTheme),
         padded && styles.padded,
         style
       ]} 
@@ -28,8 +31,7 @@ export function Card({ children, padded = true, style, ...props }: CardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: BorderRadius.lg,
-    overflow: 'hidden',
+    borderRadius: Radii.card,
     marginBottom: 16,
   },
   padded: {

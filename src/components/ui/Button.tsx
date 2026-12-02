@@ -55,10 +55,10 @@ export function Button({
   const getTextColor = () => {
     if (disabled) return theme.textSecondary;
     switch (variant) {
-      case 'primary': return '#FFFFFF'; // Force white text on primary button
+      case 'primary': return theme.onPrimary;
       case 'outline': return theme.primary;
       case 'ghost': return theme.primary;
-      default: return '#FFFFFF';
+      default: return theme.onPrimary;
     }
   };
 
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   text: {
-    fontWeight: '600',
+    fontWeight: '700',
   },
   icon: {
     marginRight: 8,

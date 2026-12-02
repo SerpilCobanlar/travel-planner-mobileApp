@@ -14,6 +14,7 @@ import {
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { SearchField } from '@/components/ui/SearchField';
+import { IconSymbol } from '@/components/ui/IconSymbol';
 import { ThemedText } from '@/components/themed-text';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
@@ -250,7 +251,7 @@ export default function LocationPickerScreen() {
             />
 
             {showResults && (
-              <View style={[styles.results, { backgroundColor: theme.background, borderColor: theme.border }]}>
+              <View style={[styles.results, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 {searching ? (
                   <ActivityIndicator style={styles.resultsMessage} color={theme.primary} />
                 ) : searchError ? (
@@ -291,9 +292,12 @@ export default function LocationPickerScreen() {
         <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
           {selectedPlace && (
             <View style={styles.selectedPlace}>
-              <ThemedText type="smallBold" numberOfLines={1}>
-                📍 {selectedPlace.name}
-              </ThemedText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <IconSymbol name="mappin" size={16} color={theme.primary} filled />
+                <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {selectedPlace.name}
+                </ThemedText>
+              </View>
               {selectedPlace.address ? (
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                   {selectedPlace.address}
@@ -351,7 +355,7 @@ const styles = StyleSheet.create({
   results: {
     marginTop: 6,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     maxHeight: 280,
     overflow: 'hidden',
   },

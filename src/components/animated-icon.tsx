@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 const DURATION = 600;
 /** Keep in sync with the expo-splash-screen plugin in app.json. */
-const SPLASH_BACKGROUND = '#2567DE';
+const SPLASH_BACKGROUND = '#EE6A2C';
 const SPLASH_LOGO_SIZE = 160;
 
 export function AnimatedSplashOverlay() {

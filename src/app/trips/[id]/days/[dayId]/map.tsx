@@ -267,13 +267,13 @@ export default function DayMapScreen() {
           )}
 
           {routeLoading && (
-            <View style={[styles.summaryCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <ActivityIndicator size="small" color={theme.primary} />
             </View>
           )}
 
           {!routeLoading && route && (
-            <View style={[styles.summaryCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <ThemedText type="smallBold">
                 {profile === 'walking' ? t('trip.walking') : t('trip.driving')}
               </ThemedText>
@@ -284,7 +284,7 @@ export default function DayMapScreen() {
           )}
 
           {!routeLoading && routeError && (
-            <View style={[styles.summaryCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <ThemedText type="small" themeColor="error">
                 {routeError}
               </ThemedText>

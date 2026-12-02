@@ -9,7 +9,7 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/localization';
 import { ThemedText } from '../themed-text';
-import { BorderRadius } from '@/constants/theme';
+import { BorderRadius, NunitoFamily } from '@/constants/theme';
 
 interface TextInputProps extends RNTextInputProps {
   label?: string;
@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
+    fontFamily: NunitoFamily.medium,
     height: '100%',
   },
   multilineContainer: {

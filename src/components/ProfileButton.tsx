@@ -36,7 +36,7 @@ export function ProfileButton({ style }: { style?: StyleProp<ViewStyle> }) {
         style,
       ]}
     >
-      <ThemedText style={styles.initial}>{initial}</ThemedText>
+      <ThemedText style={[styles.initial, { color: theme.onPrimary }]}>{initial}</ThemedText>
     </Pressable>
   );
 }
@@ -54,9 +54,8 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   initial: {
-    color: '#fff',
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     lineHeight: 22,
   },
 });

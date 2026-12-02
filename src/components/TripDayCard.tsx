@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   placeholder: {
     marginTop: 8,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     borderWidth: 1,
   },

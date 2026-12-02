@@ -21,14 +21,14 @@ export function ToggleRow({ labelFalse, labelTrue, value, onValueChange }: Toggl
         onPress={() => onValueChange(false)}
         activeOpacity={0.8}
       >
-        <ThemedText style={[styles.text, !value && { color: '#FFFFFF' }]}>{labelFalse}</ThemedText>
+        <ThemedText style={[styles.text, !value && { color: theme.onPrimary }]}>{labelFalse}</ThemedText>
       </TouchableOpacity>
       <TouchableOpacity 
         style={[styles.option, value && [styles.selected, { backgroundColor: theme.primary }]]} 
         onPress={() => onValueChange(true)}
         activeOpacity={0.8}
       >
-        <ThemedText style={[styles.text, value && { color: '#FFFFFF' }]}>{labelTrue}</ThemedText>
+        <ThemedText style={[styles.text, value && { color: theme.onPrimary }]}>{labelTrue}</ThemedText>
       </TouchableOpacity>
     </View>
   );
