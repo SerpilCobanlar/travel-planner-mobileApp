@@ -196,6 +196,44 @@ export function useDeleteTripItem(tripId: string) {
   });
 }
 
+export type DayMode = 'planned' | 'list' | 'free';
+export type DayTravelMode = 'walking' | 'driving';
+export type TripDaySettings = Partial<{ mode: DayMode; start_time: string | null; travel_mode: DayTravelMode }>;
+
+/**
+ * Change a day's type, start time or travel mode (#72). Updates the cache
+ * right away so the time flow recalculates instantly; rolls back on failure.
+ */
+export function useUpdateTripDay(tripId: string) {
+  const queryClient = useQueryClient();
+  const key = tripKeys.days(tripId);
+
+  return useMutation({
+    mutationFn: async ({ dayId, values }: { dayId: string; values: TripDaySettings }) => {
+      const { data, error } = await supabase
+        .from('trip_days')
+        .update(values)
+        .eq('id', dayId)
+        .eq('trip_id', tripId)
+        .select('id');
+      if (error) throw error;
+      if (!data || data.length === 0) throw new NoRowsAffectedError();
+    },
+    onMutate: async ({ dayId, values }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<TripDay[]>(key);
+      queryClient.setQueryData<TripDay[]>(key, (days) =>
+        days?.map((d) => (d.id === dayId ? { ...d, ...values } : d))
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
 /** Delete a whole trip (owner only). */
 export function useDeleteTrip() {
   const queryClient = useQueryClient();

@@ -307,6 +307,28 @@ export const dictionaries = {
       dateRangeRejectedItems: 'Tarih aralığı değiştirilemiyor. Yeni tarih aralığının dışında kalan günlerde planlar bulunuyor.',
     },
     // Trip Item
+    day: {
+      modes: {
+        planned: 'Planlı',
+        list: 'Serbest liste',
+        free: 'Spontane',
+      },
+      modeHints: {
+        planned: 'Sıralı duraklar; saatler süre ve yol süresine göre hesaplanır.',
+        list: 'Gitmek istediğiniz yerler; sıra ve saat yok.',
+        free: 'Bugün plan yok, akışına bırak.',
+      },
+      startTime: 'Gün başlangıcı',
+      travelMode: 'Yol süresi',
+      convertToPlanned: 'Planlıya çevir',
+      freeTitle: 'Bugün doğaçlama',
+      freeText: 'Plan yapmadan gezin. Kayıtlı planlar aşağıda duruyor, istersen Planlı ya da Serbest listeye geri dönebilirsin.',
+      savedPlans: 'Kayıtlı planlar',
+      routeLoading: 'Yol süreleri hesaplanıyor…',
+      routeError: 'Yol süreleri alınamadı; saatler yol süresi olmadan hesaplandı.',
+      routeTooManyStops: 'En fazla 25 konum için yol süresi hesaplanabiliyor; saatler yol süresi olmadan hesaplandı.',
+      updateError: 'Gün ayarı kaydedilemedi.',
+    },
     item: {
       dayDetail: 'Gün Detayı',
       plans: 'Planlar',
@@ -435,6 +457,7 @@ export const dictionaries = {
       startTimeRequired: 'Sabit saatli plan için başlangıç saati seç.',
       invalidDuration: 'Süre 1 dakika ile 24 saat arasında olmalı.',
       fieldTooLong: 'En fazla 80 karakter yazabilirsin.',
+      scheduleConflict: 'Önceki planlar bu saate yetişmiyor.',
     },
   },
   en: {
@@ -743,6 +766,28 @@ export const dictionaries = {
       dateRangeRejectedItems: "The date range can't be changed because days outside the new range contain plans.",
     },
     // Trip Item
+    day: {
+      modes: {
+        planned: 'Planned',
+        list: 'List',
+        free: 'Free',
+      },
+      modeHints: {
+        planned: 'Stops in order; times follow durations and travel times.',
+        list: 'Places you want to go; no order, no times.',
+        free: 'No plan today, go with the flow.',
+      },
+      startTime: 'Day starts',
+      travelMode: 'Travel time',
+      convertToPlanned: 'Turn into a planned day',
+      freeTitle: 'Free day',
+      freeText: 'Explore without a plan. Saved plans stay below; you can switch back to Planned or List any time.',
+      savedPlans: 'Saved plans',
+      routeLoading: 'Calculating travel times…',
+      routeError: 'Couldn\'t get travel times; times are shown without travel.',
+      routeTooManyStops: 'Travel times work for up to 25 places; times are shown without travel.',
+      updateError: 'Couldn\'t save the day setting.',
+    },
     item: {
       dayDetail: 'Day Detail',
       plans: 'Plans',
@@ -871,6 +916,7 @@ export const dictionaries = {
       startTimeRequired: 'Pick a start time for a plan with a fixed time.',
       invalidDuration: 'Duration must be between 1 minute and 24 hours.',
       fieldTooLong: 'You can write up to 80 characters.',
+      scheduleConflict: 'The plans before this one don\'t finish in time.',
     },
   },
 };

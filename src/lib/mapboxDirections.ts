@@ -17,10 +17,17 @@ export interface RouteGeometry {
   coordinates: [number, number][];
 }
 
+export interface RouteLeg {
+  distance: number; // in meters
+  duration: number; // in seconds
+}
+
 export interface RouteResponse {
   geometry: RouteGeometry;
   distance: number; // in meters
   duration: number; // in seconds
+  /** One leg per pair of consecutive coordinates (#72: travel times in the day's time flow). */
+  legs: RouteLeg[];
 }
 
 export async function fetchDirections(
@@ -56,6 +63,7 @@ export async function fetchDirections(
         geometry: route.geometry,
         distance: route.distance,
         duration: route.duration,
+        legs: ((route.legs ?? []) as RouteLeg[]).map((leg) => ({ distance: leg.distance, duration: leg.duration })),
       };
     }
 
