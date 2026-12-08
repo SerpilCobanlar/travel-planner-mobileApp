@@ -10,6 +10,7 @@ import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useAuth } from '@/context/AuthContext';
 import { formatDayRange } from '@/lib/date';
 import { useMyTripRole, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
+import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
 import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
@@ -45,6 +46,9 @@ export default function TripDetailScreen() {
   const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('trip.fetchError') : null;
 
   useRefreshOnFocus(() => Promise.all([tripQuery.refetch(), daysQuery.refetch(), itemsQuery.refetch()]));
+  // Other members' changes show up live (#69). This screen stays mounted under
+  // the day, map and edit screens, so they get the updates too.
+  useTripRealtime(id);
 
   const tabs: TripTabItem<TripTab>[] = (
     [

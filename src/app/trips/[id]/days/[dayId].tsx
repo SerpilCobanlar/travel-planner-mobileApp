@@ -3,6 +3,7 @@ import { View, StyleSheet, ActivityIndicator, FlatList } from 'react-native';
 import { showDialog } from '@/components/ui/Dialog';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import ReorderableList, { ReorderableListReorderEvent, reorderItems } from 'react-native-reorderable-list';
 import { Toast, useToast } from '@/components/ui/Toast';
 import { Screen } from '@/components/ui/Screen';
@@ -26,6 +27,7 @@ import {
   useTripItems,
 } from '@/lib/queries/trips';
 import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
+import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
 
 export default function DayDetailScreen() {
@@ -57,6 +59,26 @@ export default function DayDetailScreen() {
       scrollY.set(event.contentOffset.y);
     },
   });
+
+  // Another member's change must not refetch the list under a dragged plan (#69).
+  const releaseRealtime = useRef<(() => void) | null>(null);
+  const startDragPause = () => {
+    releaseRealtime.current?.();
+    releaseRealtime.current = pauseTripRealtime();
+  };
+  const endDragPause = () => {
+    releaseRealtime.current?.();
+    releaseRealtime.current = null;
+  };
+  const onDragStart = () => {
+    'worklet';
+    scheduleOnRN(startDragPause);
+  };
+  const onDragEnd = () => {
+    'worklet';
+    scheduleOnRN(endDragPause);
+  };
+  useEffect(() => () => releaseRealtime.current?.(), []);
 
   useEffect(() => {
     if (listKey === 0) return;
@@ -234,6 +256,8 @@ export default function DayDetailScreen() {
           data={items}
           keyExtractor={(item) => item.id}
           onReorder={handleReorder}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
           dragEnabled={canEdit}
           renderItem={({ item }) => (
             <ReorderablePlanItem
