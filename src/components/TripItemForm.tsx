@@ -51,6 +51,8 @@ interface TripItemFormProps {
   submitLabel: string;
   /** Save the validated values. Throw an Error with a user-facing message to show it. */
   onSubmit: (values: TripItemFormOutput) => Promise<void>;
+  /** Shown just above the save button, e.g. the plan's files (#75). */
+  extra?: React.ReactNode;
 }
 
 /** Fields that live in the collapsible "Details" section. */
@@ -64,7 +66,7 @@ function hasDetails(values: TripItemFormValues): boolean {
   );
 }
 
-export function TripItemForm({ defaultValues, submitLabel, onSubmit }: TripItemFormProps) {
+export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: TripItemFormProps) {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
@@ -292,31 +294,41 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit }: TripItemF
 
       {/* Subtype */}
       {categoryPicked && category.subtypes.length > 1 && (
-        <View style={[styles.chipsWrap, styles.subtypes]}>
-          {category.subtypes.map((subtype) => {
-            const selected = subtypePicked && subtype === type;
-            return (
-              <TouchableOpacity
-                key={subtype}
-                style={[styles.subChip, chipStyle(selected, category.color)]}
-                onPress={() => pickSubtype(subtype)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                {!isOtherSubtype(subtype) && (
-                  <CategoryIconView
-                    icon={iconForType(subtype)}
-                    size={14}
-                    color={selected ? '#FFFFFF' : category.color}
-                    filled={selected}
-                  />
-                )}
-                <ThemedText style={[styles.subChipText, { color: selected ? '#FFFFFF' : theme.text }]}>
-                  {isOtherSubtype(subtype) ? t('item.otherSubtype') : subtypeLabel(subtype)}
-                </ThemedText>
-              </TouchableOpacity>
-            );
-          })}
+        <View
+          style={[styles.subtypePanel, { backgroundColor: category.color + '12', borderColor: category.color + '40' }]}
+        >
+          <View style={styles.subtypeHeader}>
+            <View style={[styles.subtypeBar, { backgroundColor: category.color }]} />
+            <ThemedText style={[styles.subtypeTitle, { color: category.color }]}>
+              {t('item.subtypeTitle').replace('{category}', t(`item.categories.${category.key}` as TranslationKey))}
+            </ThemedText>
+          </View>
+          <View style={styles.subtypeChips}>
+            {category.subtypes.map((subtype) => {
+              const selected = subtypePicked && subtype === type;
+              return (
+                <TouchableOpacity
+                  key={subtype}
+                  style={[styles.subChip, chipStyle(selected, category.color)]}
+                  onPress={() => pickSubtype(subtype)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                >
+                  {!isOtherSubtype(subtype) && (
+                    <CategoryIconView
+                      icon={iconForType(subtype)}
+                      size={14}
+                      color={selected ? '#FFFFFF' : category.color}
+                      filled={selected}
+                    />
+                  )}
+                  <ThemedText style={[styles.subChipText, { color: selected ? '#FFFFFF' : theme.text }]}>
+                    {isOtherSubtype(subtype) ? t('item.otherSubtype') : subtypeLabel(subtype)}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
       )}
 
@@ -536,6 +548,8 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit }: TripItemF
         </View>
       )}
 
+      {extra}
+
       <Button
         title={isSubmitting ? t('common.loading') : submitLabel}
         onPress={submit}
@@ -582,8 +596,35 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 16,
   },
-  subtypes: {
+  subtypePanel: {
     marginTop: -4,
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  subtypeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  subtypeBar: {
+    width: 3,
+    height: 14,
+    borderRadius: 2,
+  },
+  subtypeTitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  subtypeChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   chip: {
     flexDirection: 'row',

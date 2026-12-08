@@ -39,6 +39,7 @@ export default function ProfileScreen() {
       showDialog(t('auth.error'), t('profile.deleteAccountError'));
       return;
     }
+    // Files of the deleted trips are removed by the hourly storage-cleanup run (#75).
     // The user no longer exists on the server; just clear the local session.
     await supabase.auth.signOut({ scope: 'local' });
   };

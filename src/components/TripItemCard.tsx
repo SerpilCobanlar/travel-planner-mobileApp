@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { showDialog } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { ThemedText } from '@/components/themed-text';
@@ -34,6 +34,8 @@ interface TripItemCardProps {
   travelMode?: DayTravelMode;
   /** List days (#72) show no durations; a fixed time still shows. */
   hideDuration?: boolean;
+  /** Rendered under the notes, e.g. the plan's file chips (#75). */
+  attachments?: React.ReactNode;
 }
 
 function timeLabel(item: TripItem, scheduled: ScheduledTime | null | undefined, hideDuration: boolean, t: (k: 'item.durationM' | 'item.durationH' | 'item.durationHM') => string) {
@@ -60,6 +62,7 @@ export default function TripItemCard({
   scheduled,
   travelMode = 'walking',
   hideDuration = false,
+  attachments,
 }: TripItemCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -69,6 +72,7 @@ export default function TripItemCard({
   const translatedType = t(typeTranslationKey);
 
   const category = categoryForType(item.type);
+  const hasLocation = item.latitude !== null && item.longitude !== null;
 
   // Computed time on a planned day (#72), else a fixed time or the duration (#71).
   const timeString = timeLabel(item, scheduled, hideDuration, t);
@@ -153,43 +157,76 @@ export default function TripItemCard({
         </ThemedText>
       ) : null}
 
-      {/* Footer for Metadata and Actions */}
-      {((item.latitude !== null && item.longitude !== null) || canEdit) && (
+      {attachments ? <View style={styles.attachments}>{attachments}</View> : null}
+
+      {/* Footer: the place, then the actions as pill buttons */}
+      {(hasLocation || canEdit) && (
         <View style={[styles.footer, { borderTopColor: theme.border }]}>
-          <View style={styles.footerLeft}>
-            {item.latitude !== null && item.longitude !== null && (
-              <View style={[styles.badge, { backgroundColor: theme.primarySoft }]}>
-                <IconSymbol name="mappin" size={14} color={theme.primary} />
-                <ThemedText style={[styles.badgeText, styles.badgeTextShrink, { color: theme.primary }]} numberOfLines={1}>
-                  {readPlace(item.details)?.name ?? t('item.locationAdded')}
-                </ThemedText>
-              </View>
-            )}
-          </View>
+          {hasLocation && (
+            <View style={[styles.badge, styles.placeBadge, { backgroundColor: theme.primarySoft }]}>
+              <IconSymbol name="mappin" size={14} color={theme.primary} />
+              <ThemedText style={[styles.badgeText, styles.badgeTextShrink, { color: theme.primary }]} numberOfLines={1}>
+                {readPlace(item.details)?.name ?? t('item.locationAdded')}
+              </ThemedText>
+            </View>
+          )}
 
           <View style={styles.actions}>
-            {item.latitude !== null && item.longitude !== null && onShowMap && (
-              <TouchableOpacity onPress={() => onShowMap(item)} style={styles.actionButton}>
-                <ThemedText style={[styles.actionText, { color: theme.primary }]}>{t('trip.showOnMap')}</ThemedText>
-              </TouchableOpacity>
+            {hasLocation && onShowMap && (
+              <Pressable
+                onPress={() => onShowMap(item)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.pill, { backgroundColor: theme.primarySoft }, pressed && styles.pressed]}
+              >
+                <IconSymbol name="map" size={15} color={theme.primary} />
+                <ThemedText style={[styles.pillText, { color: theme.primary }]}>{t('trip.showOnMap')}</ThemedText>
+              </Pressable>
             )}
 
             {canEdit && (
-              <>
+              <View style={styles.editActions}>
                 {onMove && (
-                  <TouchableOpacity onPress={() => onMove(item)} style={styles.actionButton}>
-                    <ThemedText style={styles.actionText}>{t('item.move')}</ThemedText>
-                  </TouchableOpacity>
+                  <Pressable
+                    onPress={() => onMove(item)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.pill,
+                      { backgroundColor: theme.backgroundElement },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <IconSymbol name="calendar" size={15} color={theme.text} />
+                    <ThemedText style={styles.pillText}>{t('item.move')}</ThemedText>
+                  </Pressable>
                 )}
 
-                <TouchableOpacity onPress={() => onEdit && onEdit(item)} style={styles.actionButton}>
-                  <ThemedText style={styles.actionText}>{t('item.edit')}</ThemedText>
-                </TouchableOpacity>
+                <Pressable
+                  onPress={() => onEdit && onEdit(item)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.pill,
+                    { backgroundColor: theme.backgroundElement },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <IconSymbol name="pencil" size={15} color={theme.text} />
+                  <ThemedText style={styles.pillText}>{t('item.edit')}</ThemedText>
+                </Pressable>
 
-                <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
-                  <ThemedText style={[styles.actionText, { color: theme.error }]}>{t('item.delete')}</ThemedText>
-                </TouchableOpacity>
-              </>
+                <Pressable
+                  onPress={handleDelete}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('item.delete')}
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.iconPill,
+                    { backgroundColor: theme.error + '18' },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <IconSymbol name="trash" size={16} color={theme.error} />
+                </Pressable>
+              </View>
             )}
           </View>
         </View>
@@ -272,32 +309,47 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    gap: 12,
+    alignItems: 'center',
     flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    flex: 1,
+    gap: 8,
   },
-  actionButton: {
+  editActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
+    gap: 8,
+    marginLeft: 'auto',
   },
-  actionText: {
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+  },
+  pillText: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '700',
+  },
+  iconPill: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
   },
   footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    gap: 10,
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  footerLeft: {
-    marginRight: 8,
-    flexShrink: 1,
+  placeBadge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   titleRow: {
     flexDirection: 'row',
@@ -318,5 +370,8 @@ const styles = StyleSheet.create({
   notes: {
     fontSize: 14,
     fontStyle: 'italic',
-  }
+  },
+  attachments: {
+    marginTop: 8,
+  },
 });

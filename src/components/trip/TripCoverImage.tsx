@@ -4,10 +4,11 @@ import type { ReactNode } from 'react';
 import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTranslation } from '@/localization';
-import { patternCover, UNSPLASH_URL, type TripCover } from '@/lib/tripCover';
+import { useSignedUrl } from '@/lib/queries/attachments';
+import { patternCover, UNSPLASH_URL, type CoverValue } from '@/lib/tripCover';
 
 /**
- * A trip's cover (#70): the Unsplash photo, or a pattern in one of the
+ * A trip's cover (#70): the Unsplash photo, the user's own photo (#75), or a pattern in one of the
  * category colours when there is none. Children are drawn on top, over a
  * dark gradient at the bottom so white text stays readable.
  *
@@ -22,7 +23,7 @@ export function TripCoverImage({
   style,
   children,
 }: {
-  cover: TripCover | null;
+  cover: CoverValue | null;
   /** Picks the pattern colour and icon; use the trip id so it never changes. */
   seed: string;
   size?: 'large' | 'small';
@@ -33,19 +34,30 @@ export function TripCoverImage({
   const { t } = useTranslation();
   const pattern = patternCover(seed, cover);
   const photo = cover?.source === 'unsplash' ? cover : null;
+  // Own photos sit in a private bucket and are read through a signed URL.
+  const signed = useSignedUrl(cover?.source === 'upload' ? cover.path : null);
+  const imageUri = photo
+    ? size === 'large'
+      ? photo.url
+      : photo.thumb
+    : cover?.source === 'upload'
+      ? signed.data
+      : cover?.source === 'local'
+        ? cover.file.uri
+        : undefined;
   const iconSize = size === 'large' ? 120 : 64;
 
   return (
     <View style={[styles.container, { backgroundColor: photo?.color ?? pattern.color }, style]}>
-      {photo ? (
+      {imageUri ? (
         <Image
-          source={{ uri: size === 'large' ? photo.url : photo.thumb }}
+          source={{ uri: imageUri }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={200}
           accessibilityIgnoresInvertColors
         />
-      ) : (
+      ) : cover?.source === 'upload' ? null : (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Ionicons name={pattern.icon} size={iconSize} color="rgba(255,255,255,0.22)" style={styles.patternMain} />
           <Ionicons
