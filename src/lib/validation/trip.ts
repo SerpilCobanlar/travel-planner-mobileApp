@@ -3,6 +3,17 @@
  * Error messages are translation keys; the form translates them with t().
  */
 import { z } from 'zod';
+import { coverToJson, parseCover, type TripCover } from '@/lib/tripCover';
+import { createSearchSessionToken } from '@/lib/mapboxSearch';
+import type { Database } from '@/types/database.types';
+
+/** Where the trip goes, picked from Mapbox search (#70). */
+export type Destination = {
+  name: string;
+  countryCode: string | null;
+  latitude: number;
+  longitude: number;
+};
 
 export const tripFormSchema = z
   .object({
@@ -12,6 +23,9 @@ export const tripFormSchema = z
     startDate: z.string().min(1, 'trip.invalidDate'),
     endDate: z.string().min(1, 'trip.invalidDate'),
     isPublic: z.boolean(),
+    // Picked from search results, so they are already valid (#70).
+    destination: z.custom<Destination | null>(),
+    cover: z.custom<TripCover | null>(),
   })
   .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, {
     path: ['endDate'],
@@ -29,6 +43,8 @@ export const emptyTripForm: TripFormValues = {
   startDate: '',
   endDate: '',
   isPublic: false,
+  destination: null,
+  cover: null,
 };
 
 /** Validated form values → `trips` table columns. */
@@ -39,5 +55,42 @@ export function toTripColumns(values: TripFormOutput) {
     start_date: values.startDate,
     end_date: values.endDate,
     is_public: values.isPublic,
+    destination_name: values.destination?.name ?? null,
+    destination_country: values.destination?.countryCode ?? null,
+    destination_lat: values.destination?.latitude ?? null,
+    destination_lng: values.destination?.longitude ?? null,
+    cover: coverToJson(values.cover),
   };
+}
+
+type TripRow = Database['public']['Tables']['trips']['Row'];
+
+/** A saved trip → form values for the edit screen. */
+export function tripToFormValues(trip: TripRow): TripFormValues {
+  return {
+    title: trip.title,
+    description: trip.description ?? '',
+    startDate: trip.start_date,
+    endDate: trip.end_date,
+    isPublic: trip.is_public ?? false,
+    destination:
+      trip.destination_name && trip.destination_lat != null && trip.destination_lng != null
+        ? {
+            name: trip.destination_name,
+            countryCode: trip.destination_country,
+            latitude: trip.destination_lat,
+            longitude: trip.destination_lng,
+          }
+        : null,
+    cover: parseCover(trip.cover),
+  };
+}
+
+/**
+ * Id for a trip that is about to be created. Chosen in the app so the
+ * pattern cover shown in the form is the one the saved trip gets.
+ */
+export function newTripId(): string {
+  const c = globalThis.crypto as { randomUUID?: () => string } | undefined;
+  return c?.randomUUID ? c.randomUUID() : createSearchSessionToken();
 }

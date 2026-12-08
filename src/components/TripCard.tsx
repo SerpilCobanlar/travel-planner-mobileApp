@@ -7,11 +7,15 @@ import type { Database } from '@/types/database.types';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayRange } from '@/lib/date';
+import { parseCover } from '@/lib/tripCover';
+import { Radii } from '@/constants/theme';
+import { TripCoverImage } from '@/components/trip/TripCoverImage';
+import { TripTimingBadge } from '@/components/trip/TripTimingBadge';
 
 type Trip = Database['public']['Tables']['trips']['Row'];
 
 /**
- * - default: full card (home list)
+ * - default: cover photo with countdown on top, the whole card opens the trip (home, #70)
  * - compact: tighter card with smaller buttons (Discover list)
  * - mini: title + owner/date only, no buttons; the whole card is the tap target (map overlay)
  */
@@ -48,7 +52,33 @@ export default function TripCard({
   const buttonStyle = [styles.button, isCompact && styles.compactButton];
   const buttonTextStyle = isCompact ? styles.compactButtonText : undefined;
 
-  const CardContent = (
+  const isDefault = size === 'default';
+  const subtitle = trip.destination_name ? `${trip.destination_name} · ${dateRange}` : dateRange;
+
+  const CardContent = isDefault ? (
+    <Card padded={false} style={styles.card}>
+      <TripCoverImage cover={parseCover(trip.cover)} seed={trip.id} size="small" style={styles.cover}>
+        <View style={styles.coverBadges}>
+          <TripTimingBadge start={trip.start_date} end={trip.end_date} onImage />
+        </View>
+      </TripCoverImage>
+      <View style={styles.body}>
+        <View style={styles.header}>
+          <ThemedText style={styles.title} type="subtitle" numberOfLines={1}>
+            {trip.title || t('common.untitledTrip')}
+          </ThemedText>
+          {showVisibilityBadge && (
+            <View style={[styles.badge, { borderColor: badgeColor }]}>
+              <ThemedText style={[styles.badgeText, { color: badgeColor }]}>{isPublicText}</ThemedText>
+            </View>
+          )}
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {ownerUsername ? `@${ownerUsername} · ${subtitle}` : subtitle}
+        </ThemedText>
+      </View>
+    </Card>
+  ) : (
     <Card style={[styles.card, isCompact && styles.compactCard, isMini && styles.miniCard]}>
       <View style={[styles.header, (isCompact || isMini) && styles.tightHeader]}>
         <ThemedText
@@ -137,6 +167,20 @@ export default function TripCard({
 const styles = StyleSheet.create({
   card: {
     marginBottom: 16,
+  },
+  // The card doesn't clip (its shadow would be cut off), so round the photo itself.
+  cover: {
+    height: 120,
+    borderTopLeftRadius: Radii.card,
+    borderTopRightRadius: Radii.card,
+  },
+  coverBadges: {
+    padding: 12,
+  },
+  body: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
   },
   compactCard: {
     padding: 12,

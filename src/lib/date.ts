@@ -82,3 +82,27 @@ export function shiftToDay(iso: string | null, fromDay: string, toDay: string): 
   if (!isValid(date)) return iso;
   return addDays(date, differenceInCalendarDays(parseDayDate(toDay), parseDayDate(fromDay))).toISOString();
 }
+
+export type TripTiming =
+  | { kind: 'upcoming'; daysLeft: number }
+  | { kind: 'ongoing'; dayNumber: number; totalDays: number }
+  | { kind: 'past' };
+
+/**
+ * Where today falls relative to a trip (#70): days left before it starts,
+ * which day of the trip it is, or over. Uses calendar days in local time.
+ */
+export function tripTiming(start: string, end: string, today: Date = new Date()): TripTiming {
+  const startDate = parseDayDate(start);
+  const endDate = parseDayDate(end);
+  const untilStart = differenceInCalendarDays(startDate, today);
+  if (untilStart > 0) return { kind: 'upcoming', daysLeft: untilStart };
+  if (differenceInCalendarDays(endDate, today) >= 0) {
+    return {
+      kind: 'ongoing',
+      dayNumber: -untilStart + 1,
+      totalDays: differenceInCalendarDays(endDate, startDate) + 1,
+    };
+  }
+  return { kind: 'past' };
+}

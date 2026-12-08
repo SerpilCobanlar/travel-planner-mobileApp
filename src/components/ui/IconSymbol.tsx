@@ -37,6 +37,7 @@ const MAPPING = {
   'xmark': 'close',
   'location.fill': 'locate',
   'mappin': 'location',
+  'plus': 'add',
   'magnifyingglass': 'search',
   'line.3.horizontal': 'reorder-three',
   'calendar.day.timeline.left': 'calendar-clear',

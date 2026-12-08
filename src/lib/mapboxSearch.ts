@@ -23,6 +23,8 @@ export interface Place {
   address: string | null;
   latitude: number;
   longitude: number;
+  /** ISO 3166-1 alpha-2, upper case (e.g. "IT"), when Mapbox knows it. */
+  countryCode?: string | null;
 }
 
 /** RFC 4122 v4-style id; only used to group requests for billing. */
@@ -52,7 +54,12 @@ interface SuggestResponse {
 interface RetrieveResponse {
   features?: {
     geometry: { coordinates: [number, number] };
-    properties: { name: string; full_address?: string; place_formatted?: string };
+    properties: {
+      name: string;
+      full_address?: string;
+      place_formatted?: string;
+      context?: { country?: { country_code?: string } };
+    };
   }[];
 }
 
@@ -63,6 +70,8 @@ export async function suggestPlaces(
     language: string;
     /** [longitude, latitude] to favor nearby results (e.g. the map center). */
     proximity?: [number, number];
+    /** Limit results to these feature types, e.g. ['place', 'region', 'country'] for a trip destination. */
+    types?: string[];
     signal?: AbortSignal;
   }
 ): Promise<PlaceSuggestion[]> {
@@ -77,6 +86,7 @@ export async function suggestPlaces(
     access_token: getToken(),
   });
   if (options.proximity) params.set('proximity', options.proximity.join(','));
+  if (options.types?.length) params.set('types', options.types.join(','));
 
   const response = await fetch(`${BASE_URL}/suggest?${params}`, { signal: options.signal });
   if (!response.ok) throw new Error(`MapboxSuggestError ${response.status}`);
@@ -115,5 +125,6 @@ export async function retrievePlace(
     address: feature.properties.full_address ?? feature.properties.place_formatted ?? null,
     latitude,
     longitude,
+    countryCode: feature.properties.context?.country?.country_code?.toUpperCase() ?? null,
   };
 }
