@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
@@ -10,11 +9,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import TripItemCard from '@/components/TripItemCard';
 import { useTripDays, useTripItems } from '@/lib/queries/trips';
-import { DirectionProfile, fetchDirections } from '@/lib/mapboxDirections';
+import type { DirectionProfile } from '@/lib/mapboxDirections';
+import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
 
 initializeMapbox();
-
-const MAX_ROUTE_POINTS = 25; // Mapbox Directions API limit
 
 export default function DayMapScreen() {
   const { id, dayId, focusItemId } = useLocalSearchParams<{ id: string; dayId: string; focusItemId?: string }>();
@@ -22,13 +20,18 @@ export default function DayMapScreen() {
   const theme = useTheme();
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(focusItemId || null);
-  const [profile, setProfile] = useState<DirectionProfile>('walking');
+  // Starts with the day's travel mode (#72); switching here only changes this map.
+  const [profileOverride, setProfile] = useState<DirectionProfile | null>(null);
 
   const daysQuery = useTripDays(id);
   const itemsQuery = useTripItems(id);
   useRefreshOnFocus(itemsQuery.refetch);
 
-  const dayBelongsToTrip = daysQuery.data?.some((d) => d.id === dayId) ?? false;
+  const day = daysQuery.data?.find((d) => d.id === dayId);
+  const dayBelongsToTrip = day !== undefined;
+  const profile: DirectionProfile = profileOverride ?? ((day?.travel_mode as DirectionProfile | undefined) ?? 'walking');
+  // List and free days have no order, so no route and no stop numbers (#72).
+  const ordered = (day?.mode ?? 'planned') === 'planned';
   const loading = daysQuery.isPending || itemsQuery.isPending;
   const error =
     daysQuery.error || itemsQuery.error || (!loading && !dayBelongsToTrip) ? t('trip.fetchError') : null;
@@ -47,20 +50,14 @@ export default function DayMapScreen() {
     [items]
   );
 
-  // Cached per profile + coordinates: switching walking/driving back and forth
-  // doesn't call the Directions API again.
-  const canRoute = coordinates.length >= 2 && coordinates.length <= MAX_ROUTE_POINTS;
-  const routeQuery = useQuery({
-    queryKey: ['directions', profile, coordinates],
-    queryFn: () => fetchDirections(profile, coordinates),
-    enabled: canRoute,
-    staleTime: Infinity,
-  });
-
-  const route = canRoute ? (routeQuery.data ?? null) : null;
+  // Cached per profile + coordinates and shared with the day screen's time
+  // flow: switching walking/driving back and forth doesn't call the API again.
+  const routeQuery = useDayRoute(profile, coordinates, ordered);
+  const { canRoute, route } = routeQuery;
   const routeLoading = canRoute && routeQuery.isFetching && !routeQuery.data;
   let routeError: string | null = null;
-  if (items.length === 1) routeError = t('trip.routeMinTwoLocations');
+  if (!ordered) routeError = null;
+  else if (items.length === 1) routeError = t('trip.routeMinTwoLocations');
   else if (items.length > MAX_ROUTE_POINTS) routeError = t('trip.routeMax25Locations');
   else if (canRoute && routeQuery.isError) routeError = t('trip.routeCreateError');
 
@@ -236,7 +233,7 @@ export default function DayMapScreen() {
                       { color: isSelected ? '#ffffff' : theme.text },
                     ]}
                   >
-                    {index + 1}
+                    {ordered ? index + 1 : '•'}
                   </ThemedText>
                 </View>
               </Mapbox.PointAnnotation>
@@ -245,7 +242,7 @@ export default function DayMapScreen() {
         </Mapbox.MapView>
 
         <View style={styles.topOverlay} pointerEvents="box-none">
-          {items.length > 1 && items.length <= 25 && (
+          {ordered && items.length > 1 && items.length <= MAX_ROUTE_POINTS && (
             <View style={[styles.segmentedControl, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               <TouchableOpacity
                 style={[styles.segmentBtn, profile === 'walking' && { backgroundColor: theme.background }]}

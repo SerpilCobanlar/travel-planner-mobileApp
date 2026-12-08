@@ -8,7 +8,9 @@ import { categoryForType, iconForType } from '@/constants/categories';
 import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
-import { formatTimeRange } from '@/lib/date';
+import { formatTimeRange, toTimeString } from '@/lib/date';
+import type { ScheduledTime } from '@/lib/schedule';
+import type { DayTravelMode } from '@/lib/queries/trips';
 import { formatDuration, readPlace } from '@/lib/validation/tripItem';
 
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
@@ -23,6 +25,28 @@ interface TripItemCardProps {
   onMove?: (item: TripItem) => void;
   /** Rendered at the top right, e.g. a drag handle for reordering. */
   dragHandle?: React.ReactNode;
+  /**
+   * Times computed for a planned day (#72). Without it the card shows the
+   * plan's own fixed time or duration.
+   */
+  scheduled?: ScheduledTime | null;
+  /** Travel mode of the day, for the travel time line above the card. */
+  travelMode?: DayTravelMode;
+  /** List days (#72) show no durations; a fixed time still shows. */
+  hideDuration?: boolean;
+}
+
+function timeLabel(item: TripItem, scheduled: ScheduledTime | null | undefined, hideDuration: boolean, t: (k: 'item.durationM' | 'item.durationH' | 'item.durationHM') => string) {
+  if (scheduled?.start) {
+    const range = scheduled.end
+      ? `${toTimeString(scheduled.start)} - ${toTimeString(scheduled.end)}`
+      : toTimeString(scheduled.start);
+    return scheduled.estimated ? `~${range}` : range;
+  }
+  const fixed = formatTimeRange(item.start_at, item.end_at);
+  if (fixed) return fixed;
+  if (!hideDuration && item.duration_minutes) return formatDuration(item.duration_minutes, t);
+  return '';
 }
 
 export default function TripItemCard({
@@ -33,6 +57,9 @@ export default function TripItemCard({
   onShowMap,
   onMove,
   dragHandle,
+  scheduled,
+  travelMode = 'walking',
+  hideDuration = false,
 }: TripItemCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -43,10 +70,9 @@ export default function TripItemCard({
 
   const category = categoryForType(item.type);
 
-  // A fixed time, else the planned duration (#71).
-  const timeString =
-    formatTimeRange(item.start_at, item.end_at) ||
-    (item.duration_minutes ? formatDuration(item.duration_minutes, t) : '');
+  // Computed time on a planned day (#72), else a fixed time or the duration (#71).
+  const timeString = timeLabel(item, scheduled, hideDuration, t);
+  const showClock = !item.start_at && !scheduled?.start;
 
   const handleDelete = () => {
     showDialog(
@@ -66,12 +92,34 @@ export default function TripItemCard({
   };
 
   return (
+    <>
+    {scheduled?.travelMinutes ? (
+      <View style={styles.travelRow}>
+        <View style={[styles.travelLine, { backgroundColor: theme.border }]} />
+        <CategoryIconView
+          icon={iconForType(travelMode === 'driving' ? 'car' : 'walk')}
+          size={14}
+          color={theme.textSecondary}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          {formatDuration(scheduled.travelMinutes, t)}
+        </ThemedText>
+      </View>
+    ) : null}
     <Card style={styles.card}>
+      {scheduled?.conflict ? (
+        <View style={[styles.conflict, { backgroundColor: theme.error + '1A' }]}>
+          <IconSymbol name="clock" size={14} color={theme.error} />
+          <ThemedText type="small" style={[styles.conflictText, { color: theme.error }]}>
+            {t('item.scheduleConflict')}
+          </ThemedText>
+        </View>
+      ) : null}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           {timeString ? (
             <View style={[styles.timeBadge, { backgroundColor: theme.text + '10' }]}>
-              {!item.start_at && <IconSymbol name="clock" size={12} color={theme.text} />}
+              {showClock && <IconSymbol name="clock" size={12} color={theme.text} />}
               <ThemedText style={[styles.timeText, { color: theme.text }]}>
                 {timeString}
               </ThemedText>
@@ -147,6 +195,7 @@ export default function TripItemCard({
         </View>
       )}
     </Card>
+    </>
   );
 }
 
@@ -154,6 +203,33 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: 8,
     padding: 12,
+  },
+  travelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: -2,
+    marginBottom: 6,
+    paddingLeft: 16,
+  },
+  travelLine: {
+    width: 2,
+    height: 16,
+    borderRadius: 1,
+    marginRight: 4,
+  },
+  conflict: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  conflictText: {
+    flexShrink: 1,
+    fontWeight: '600',
   },
   header: {
     flexDirection: 'row',

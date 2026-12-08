@@ -31,6 +31,15 @@ export default function TripDayCard({ day, items = [], onPress }: TripDayCardPro
         </ThemedText>
       </View>
       
+      {/* List and free days say so (#72); planned is the usual kind, so it shows nothing. */}
+      {day.mode === 'free' || day.mode === 'list' ? (
+        <View style={[styles.modeBadge, { backgroundColor: theme.primarySoft }]}>
+          <ThemedText type="smallBold" style={{ color: theme.primary }}>
+            {day.mode === 'free' ? t('day.freeTitle') : t('day.modes.list')}
+          </ThemedText>
+        </View>
+      ) : null}
+
       {day.title && (
         <ThemedText style={styles.dayTitle} type="default">
           {day.title}
@@ -43,7 +52,7 @@ export default function TripDayCard({ day, items = [], onPress }: TripDayCardPro
         </ThemedText>
       )}
 
-      {items.length === 0 ? (
+      {items.length === 0 && day.mode === 'free' ? null : items.length === 0 ? (
         <View style={[styles.placeholder, { backgroundColor: theme.background, borderColor: theme.border }]}>
           <ThemedText type="default" themeColor="textSecondary" style={styles.placeholderText}>
             {t('trip.noPlansYet')}
@@ -106,6 +115,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
+  },
+  modeBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 8,
   },
   date: {
     fontSize: 14,

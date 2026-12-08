@@ -41,8 +41,11 @@ export type Database = {
           day_date: string
           day_number: number
           id: string
+          mode: string
           notes: string | null
+          start_time: string | null
           title: string | null
+          travel_mode: string
           trip_id: string
           updated_at: string
         }
@@ -51,8 +54,11 @@ export type Database = {
           day_date: string
           day_number: number
           id?: string
+          mode?: string
           notes?: string | null
+          start_time?: string | null
           title?: string | null
+          travel_mode?: string
           trip_id: string
           updated_at?: string
         }
@@ -61,8 +67,11 @@ export type Database = {
           day_date?: string
           day_number?: number
           id?: string
+          mode?: string
           notes?: string | null
+          start_time?: string | null
           title?: string | null
+          travel_mode?: string
           trip_id?: string
           updated_at?: string
         }

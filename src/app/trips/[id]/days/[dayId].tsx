@@ -25,10 +25,17 @@ import {
   useTrip,
   useTripDays,
   useTripItems,
+  useUpdateTripDay,
+  type DayMode,
+  type DayTravelMode,
+  type TripDaySettings,
 } from '@/lib/queries/trips';
 import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
+import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
+import { computeSchedule, hasLocation, orderByDistance, type ScheduledTime } from '@/lib/schedule';
+import { DayModeControls } from '@/components/trip/DayModeControls';
 
 export default function DayDetailScreen() {
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
@@ -99,6 +106,47 @@ export default function DayDetailScreen() {
   const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('item.fetchError') : null;
 
   useRefreshOnFocus(() => Promise.all([daysQuery.refetch(), itemsQuery.refetch()]));
+
+  // Day type and time flow (#72)
+  const updateDay = useUpdateTripDay(id);
+  const mode: DayMode = (day?.mode as DayMode | undefined) ?? 'planned';
+  const travelMode: DayTravelMode = (day?.travel_mode as DayTravelMode | undefined) ?? 'walking';
+  const located = items.filter(hasLocation);
+  const coordinates = located.map((i) => [i.longitude!, i.latitude!] as [number, number]);
+  const dayRoute = useDayRoute(travelMode, coordinates, mode === 'planned');
+  const schedule = new Map<string, ScheduledTime>();
+  if (day && mode === 'planned') {
+    const times = computeSchedule(items, { dayDate: day.day_date, startTime: day.start_time, legs: dayRoute.route?.legs });
+    items.forEach((item, index) => schedule.set(item.id, times[index]));
+  }
+  let routeNote: string | null = null;
+  if (located.length > MAX_ROUTE_POINTS) routeNote = t('day.routeTooManyStops');
+  else if (dayRoute.canRoute && dayRoute.isError) routeNote = t('day.routeError');
+  else if (dayRoute.canRoute && dayRoute.isFetching && !dayRoute.data) routeNote = t('day.routeLoading');
+
+  const changeDay = (values: TripDaySettings) => {
+    if (!day) return;
+    updateDay.mutate(
+      { dayId: day.id, values },
+      {
+        onError: (err) =>
+          err instanceof NoRowsAffectedError
+            ? showDialog(t('auth.error'), t('common.noPermission'))
+            : showDialog(t('auth.error'), t('day.updateError')),
+      }
+    );
+  };
+
+  // "Turn into planned": order the places by distance, then switch the type.
+  const convertToPlanned = () => {
+    const updates = renumberDayItems(orderByDistance(items));
+    if (updates.length > 0) {
+      reorder.mutate(updates, {
+        onError: (err) => showWriteError(err, 'item.reorderError', 'REORDER_TRIP_ITEMS_ERROR'),
+      });
+    }
+    changeDay({ mode: 'planned' });
+  };
 
   const handleDeleteItem = (item: TripItem) => {
     // Optimistic: the plan disappears right away and comes back if the delete fails.
@@ -182,6 +230,15 @@ export default function DayDetailScreen() {
           </ThemedText>
         )}
 
+        <DayModeControls
+          day={day}
+          canEdit={canEdit}
+          locatedCount={located.length}
+          routeNote={routeNote}
+          onChange={changeDay}
+          onConvertToPlanned={convertToPlanned}
+        />
+
         {hasLocations && (
           <Button
             title={t('trip.viewOnMap')}
@@ -192,8 +249,8 @@ export default function DayDetailScreen() {
         )}
 
         <View style={[styles.plansHeader, { borderBottomColor: theme.border }]}>
-          <ThemedText type="subtitle">{t('item.plans')}</ThemedText>
-          {canEdit && items.length > 1 && (
+          <ThemedText type="subtitle">{mode === 'free' ? t('day.savedPlans') : t('item.plans')}</ThemedText>
+          {canEdit && mode === 'planned' && items.length > 1 && (
             <ThemedText style={styles.reorderHint} type="small" themeColor="textSecondary">
               {t('item.reorderHint')}
             </ThemedText>
@@ -258,11 +315,15 @@ export default function DayDetailScreen() {
           onReorder={handleReorder}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
-          dragEnabled={canEdit}
+          dragEnabled={canEdit && mode === 'planned'}
           renderItem={({ item }) => (
             <ReorderablePlanItem
               item={item}
               canEdit={canEdit}
+              draggable={mode === 'planned'}
+              scheduled={schedule.get(item.id)}
+              travelMode={travelMode}
+              hideDuration={mode !== 'planned'}
               onEdit={(i) => router.push(`/trips/${id}/days/${dayId}/items/${i.id}/edit`)}
               onDelete={handleDeleteItem}
               onMove={days.length > 1 ? setMovingItem : undefined}
