@@ -131,6 +131,7 @@ export type Database = {
           created_at: string
           currency: string | null
           details: Json
+          duration_minutes: number | null
           end_at: string | null
           id: string
           latitude: number | null
@@ -149,6 +150,7 @@ export type Database = {
           created_at?: string
           currency?: string | null
           details?: Json
+          duration_minutes?: number | null
           end_at?: string | null
           id?: string
           latitude?: number | null
@@ -167,6 +169,7 @@ export type Database = {
           created_at?: string
           currency?: string | null
           details?: Json
+          duration_minutes?: number | null
           end_at?: string | null
           id?: string
           latitude?: number | null

@@ -20,6 +20,8 @@ const MAPPING = {
   'chevron.left.forwardslash.chevron.right': 'code-slash',
   'chevron.right': 'chevron-forward',
   'chevron.left': 'chevron-back',
+  'chevron.down': 'chevron-down',
+  'chevron.up': 'chevron-up',
   'gearshape.fill': 'settings',
   'gearshape': 'settings',
   'sun.max.fill': 'sunny',

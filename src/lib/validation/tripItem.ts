@@ -1,27 +1,23 @@
 /**
- * Trip item (plan) form schema (#34). Shared by the add and edit screens.
+ * Trip item (plan) form schema (#34, #71). Shared by the add and edit screens.
  * Error messages are translation keys; the form translates them with t().
+ *
+ * A plan either has a fixed time (start, optional end) or a duration. The
+ * subtype's category decides which extra fields it has (details.fields).
  */
 import { z } from 'zod';
 import { combineDayAndTime, formatTime } from '@/lib/date';
+import { CATEGORIES, categoryForType, ITEM_TYPES, isItemType, type FieldKey, type ItemType } from '@/constants/categories';
+import type { Json } from '@/types/database.types';
 
-/** Must match the CHECK constraint on trip_items.type. */
-export const ITEM_TYPES = [
-  'place',
-  'restaurant',
-  'accommodation',
-  'transport',
-  'flight',
-  'train',
-  'bus',
-  'car',
-  'activity',
-  'note',
-] as const;
-
-export type ItemType = (typeof ITEM_TYPES)[number];
+export { ITEM_TYPES, type ItemType };
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FIELD_MAX_LENGTH = 80;
+
+/** Duration chips in minutes ("half day" 4 h, "full day" 8 h). */
+export const DURATION_PRESETS = [30, 60, 90, 120, 240, 480] as const;
+export const MAX_DURATION_MINUTES = 1440;
 
 /** '' → null; accepts "12,50" or "12.50". NaN for anything else. */
 export function parseCost(cost: string): number | null {
@@ -30,6 +26,8 @@ export function parseCost(cost: string): number | null {
   return /^\d+([.,]\d{1,2})?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN;
 }
 
+export type ItemFieldValues = Partial<Record<FieldKey, string | boolean>>;
+
 export const tripItemFormSchema = z
   .object({
     type: z.enum(ITEM_TYPES),
@@ -37,25 +35,46 @@ export const tripItemFormSchema = z
     notes: z.string().trim(),
     cost: z.string().refine((v) => !Number.isNaN(parseCost(v)), 'item.negativeCost'),
     currency: z.string().nullable(),
+    fixedTime: z.boolean(),
     startTime: z.string().regex(TIME_REGEX, 'item.invalidTime').nullable(),
     endTime: z.string().regex(TIME_REGEX, 'item.invalidTime').nullable(),
+    durationMinutes: z
+      .number()
+      .int('item.invalidDuration')
+      .min(1, 'item.invalidDuration')
+      .max(MAX_DURATION_MINUTES, 'item.invalidDuration')
+      .nullable(),
     latitude: z.number().nullable(),
     longitude: z.number().nullable(),
     // Set when the location came from a place search (#14); stored in details.place
     placeName: z.string().nullable(),
     placeAddress: z.string().nullable(),
+    // Fields the user never touched are undefined.
+    fields: z.record(z.string(), z.union([z.string(), z.boolean()]).optional()),
   })
   .superRefine((v, ctx) => {
     const cost = parseCost(v.cost);
     if (cost !== null && cost > 0 && !v.currency) {
       ctx.addIssue({ code: 'custom', path: ['currency'], message: 'item.currencyRequired' });
     }
-    if (v.endTime && !v.startTime) {
-      ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'item.endTimeRequiresStart' });
+    if (v.fixedTime) {
+      if (!v.startTime) {
+        ctx.addIssue({ code: 'custom', path: ['startTime'], message: 'item.startTimeRequired' });
+      }
+      // `HH:mm` strings compare correctly as text
+      if (v.startTime && v.endTime && v.endTime < v.startTime) {
+        ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'item.endTimeBeforeStart' });
+      }
     }
-    // `HH:mm` strings compare correctly as text
-    if (v.startTime && v.endTime && v.endTime < v.startTime) {
-      ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'item.endTimeBeforeStart' });
+    for (const field of categoryForType(v.type).fields) {
+      const value = v.fields[field.key];
+      if (typeof value !== 'string' || !value.trim()) continue;
+      if (field.kind === 'time' && !TIME_REGEX.test(value)) {
+        ctx.addIssue({ code: 'custom', path: ['fields', field.key], message: 'item.invalidTime' });
+      }
+      if (field.kind === 'text' && value.trim().length > FIELD_MAX_LENGTH) {
+        ctx.addIssue({ code: 'custom', path: ['fields', field.key], message: 'item.fieldTooLong' });
+      }
     }
   });
 
@@ -68,12 +87,15 @@ export const emptyTripItemForm: TripItemFormValues = {
   notes: '',
   cost: '',
   currency: null,
+  fixedTime: false,
   startTime: null,
   endTime: null,
+  durationMinutes: null,
   latitude: null,
   longitude: null,
   placeName: null,
   placeAddress: null,
+  fields: {},
 };
 
 interface TripItemRowLike {
@@ -84,39 +106,78 @@ interface TripItemRowLike {
   currency: string | null;
   start_at: string | null;
   end_at: string | null;
+  duration_minutes: number | null;
   latitude: number | null;
   longitude: number | null;
   details: unknown;
 }
 
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
 /** `trip_items.details.place` written by the place search. */
 export function readPlace(details: unknown): { name: string; address: string | null } | null {
-  if (!details || typeof details !== "object") return null;
-  const place = (details as { place?: { name?: unknown; address?: unknown } }).place;
-  if (!place || typeof place.name !== "string") return null;
-  return { name: place.name, address: typeof place.address === "string" ? place.address : null };
+  const place = asObject(asObject(details).place);
+  if (typeof place.name !== 'string') return null;
+  return { name: place.name, address: typeof place.address === 'string' ? place.address : null };
+}
+
+/** `trip_items.details.fields`: the subtype specific fields. */
+export function readFields(details: unknown): ItemFieldValues {
+  const fields = asObject(asObject(details).fields);
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => typeof value === 'string' || typeof value === 'boolean')
+  ) as ItemFieldValues;
 }
 
 /** Database row → form values (for the edit screen). */
 export function tripItemRowToForm(row: TripItemRowLike): TripItemFormValues {
   return {
-    type: (ITEM_TYPES as readonly string[]).includes(row.type) ? (row.type as ItemType) : 'place',
+    type: isItemType(row.type) ? row.type : 'place',
     title: row.title,
     notes: row.notes ?? '',
     cost: row.cost !== null ? String(row.cost) : '',
     currency: row.currency,
+    // Plans saved before #71 with a time keep it as a fixed time.
+    fixedTime: row.start_at !== null,
     startTime: formatTime(row.start_at) || null,
     endTime: formatTime(row.end_at) || null,
+    durationMinutes: row.duration_minutes,
     latitude: row.latitude,
     longitude: row.longitude,
     placeName: readPlace(row.details)?.name ?? null,
     placeAddress: readPlace(row.details)?.address ?? null,
+    fields: readFields(row.details),
   };
 }
 
-/** Validated form values + the day's date → `trip_items` columns. */
-export function toTripItemColumns(values: TripItemFormOutput, dayDate: string) {
+/** Only the current category's fields, without empty ones. */
+function cleanFields(type: ItemType, fields: Record<string, string | boolean | undefined>): ItemFieldValues {
+  const result: ItemFieldValues = {};
+  for (const { key, kind } of CATEGORIES[categoryForType(type).key].fields) {
+    const value = fields[key];
+    if (kind === 'boolean' ? value === true : typeof value === 'string' && value.trim()) {
+      result[key] = typeof value === 'string' ? value.trim() : value;
+    }
+  }
+  return result;
+}
+
+/**
+ * Validated form values + the day's date → `trip_items` columns.
+ * `previousDetails` (on edit) keeps details keys this form doesn't manage.
+ */
+export function toTripItemColumns(values: TripItemFormOutput, dayDate: string, previousDetails: unknown = {}) {
   const cost = parseCost(values.cost);
+  const fixed = values.fixedTime && values.startTime !== null;
+  const fields = cleanFields(values.type, values.fields);
+
+  const { place: _place, fields: _fields, ...otherDetails } = asObject(previousDetails);
+  const details: Record<string, unknown> = { ...otherDetails };
+  if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
+  if (Object.keys(fields).length > 0) details.fields = fields;
+
   return {
     type: values.type,
     title: values.title,
@@ -124,10 +185,22 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string) {
     cost,
     // A currency only makes sense with a positive amount
     currency: cost !== null && cost > 0 ? values.currency : null,
-    start_at: values.startTime ? combineDayAndTime(dayDate, values.startTime) : null,
-    end_at: values.endTime ? combineDayAndTime(dayDate, values.endTime) : null,
+    start_at: fixed ? combineDayAndTime(dayDate, values.startTime!) : null,
+    end_at: fixed && values.endTime ? combineDayAndTime(dayDate, values.endTime) : null,
+    duration_minutes: fixed ? null : values.durationMinutes,
     latitude: values.latitude,
     longitude: values.longitude,
-    details: values.placeName ? { place: { name: values.placeName, address: values.placeAddress } } : {},
+    details: details as Json,
   };
+}
+
+/** "45 dk", "1 sa", "1 sa 30 dk" (translation keys item.durationM/H/HM with {h} and {m}). */
+export function formatDuration(
+  minutes: number,
+  t: (key: 'item.durationM' | 'item.durationH' | 'item.durationHM') => string
+): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const key = h === 0 ? 'item.durationM' : m === 0 ? 'item.durationH' : 'item.durationHM';
+  return t(key).replace('{h}', String(h)).replace('{m}', String(m));
 }

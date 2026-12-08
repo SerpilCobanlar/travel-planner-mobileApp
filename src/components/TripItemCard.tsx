@@ -9,7 +9,7 @@ import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { formatTimeRange } from '@/lib/date';
-import { readPlace } from '@/lib/validation/tripItem';
+import { formatDuration, readPlace } from '@/lib/validation/tripItem';
 
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
 
@@ -43,7 +43,10 @@ export default function TripItemCard({
 
   const category = categoryForType(item.type);
 
-  const timeString = formatTimeRange(item.start_at, item.end_at);
+  // A fixed time, else the planned duration (#71).
+  const timeString =
+    formatTimeRange(item.start_at, item.end_at) ||
+    (item.duration_minutes ? formatDuration(item.duration_minutes, t) : '');
 
   const handleDelete = () => {
     showDialog(
@@ -68,6 +71,7 @@ export default function TripItemCard({
         <View style={styles.headerLeft}>
           {timeString ? (
             <View style={[styles.timeBadge, { backgroundColor: theme.text + '10' }]}>
+              {!item.start_at && <IconSymbol name="clock" size={12} color={theme.text} />}
               <ThemedText style={[styles.timeText, { color: theme.text }]}>
                 {timeString}
               </ThemedText>
@@ -164,6 +168,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   timeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
