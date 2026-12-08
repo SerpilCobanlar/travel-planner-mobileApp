@@ -29,11 +29,12 @@ export default function EditTripItemScreen() {
   const loadError = !loading && (!item || !day) ? t('item.fetchError') : null;
 
   const handleUpdate = async (values: TripItemFormOutput) => {
-    if (!day) return;
+    if (!day || !item) return;
 
     const { data: updatedRows, error: updateError } = await supabase
       .from('trip_items')
-      .update(toTripItemColumns(values, day.day_date))
+      // Passing the stored details keeps keys this form doesn't manage.
+      .update(toTripItemColumns(values, day.day_date, item.details))
       .eq('id', itemId)
       .eq('trip_id', id)
       .eq('trip_day_id', dayId)
