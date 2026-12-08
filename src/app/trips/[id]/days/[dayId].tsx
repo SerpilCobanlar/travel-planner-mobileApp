@@ -15,6 +15,8 @@ import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { formatDayDate } from '@/lib/date';
 import { useAuth } from '@/context/AuthContext';
 import { ReorderablePlanItem } from '@/components/ReorderablePlanItem';
+import { AttachmentList } from '@/components/trip/AttachmentList';
+import { useTripAttachments } from '@/lib/queries/attachments';
 import { DayPickerModal } from '@/components/DayPickerModal';
 import {
   NoRowsAffectedError,
@@ -40,6 +42,7 @@ export default function DayDetailScreen() {
   // Same cache as the trip screen: opening a day is instant.
   const tripQuery = useTrip(id);
   const daysQuery = useTripDays(id);
+  const attachmentsQuery = useTripAttachments(id);
   const itemsQuery = useTripItems(id);
   const roleQuery = useMyTripRole(id, user?.id);
   const deleteItem = useDeleteTripItem(id);
@@ -267,6 +270,14 @@ export default function DayDetailScreen() {
               onDelete={handleDeleteItem}
               onMove={days.length > 1 ? setMovingItem : undefined}
               onShowMap={(i) => router.push(`/trips/${id}/days/${dayId}/map?focusItemId=${i.id}`)}
+              attachments={
+                <AttachmentList
+                  tripId={id}
+                  itemId={item.id}
+                  attachments={(attachmentsQuery.data ?? []).filter((a) => a.item_id === item.id)}
+                  compact
+                />
+              }
             />
           )}
           ListHeaderComponent={renderHeader}

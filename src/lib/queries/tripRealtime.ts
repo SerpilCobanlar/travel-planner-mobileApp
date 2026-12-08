@@ -44,6 +44,12 @@ const TABLES: { table: string; cachedIds: (client: QueryClient, tripId: string) 
     cachedIds: (client, tripId) =>
       (client.getQueryData<TripDay[]>(tripKeys.days(tripId)) ?? []).map((d) => d.id),
   },
+  {
+    // #75: files attached to plans.
+    table: 'trip_attachments',
+    cachedIds: (client, tripId) =>
+      (client.getQueryData<{ id: string }[]>(['trip', tripId, 'attachments']) ?? []).map((a) => a.id),
+  },
 ];
 
 let pauseCount = 0;

@@ -35,6 +35,67 @@ export type Database = {
         }
         Relationships: []
       }
+      trip_attachments: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          item_id: string | null
+          kind: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          trip_id: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          file_name: string
+          id?: string
+          item_id?: string | null
+          kind: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          trip_id: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          item_id?: string | null
+          kind?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          trip_id?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_attachments_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "trip_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_attachments_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_attachments_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_days: {
         Row: {
           created_at: string

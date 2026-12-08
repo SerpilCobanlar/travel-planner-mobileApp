@@ -8,6 +8,8 @@ import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabaseClient';
 import { useInvalidateTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
+import { AttachmentList, AttachmentSection } from '@/components/trip/AttachmentList';
+import { useTripAttachments } from '@/lib/queries/attachments';
 import { toTripItemColumns, tripItemRowToForm, TripItemFormOutput } from '@/lib/validation/tripItem';
 
 export default function EditTripItemScreen() {
@@ -22,6 +24,8 @@ export default function EditTripItemScreen() {
   const daysQuery = useTripDays(id);
   const item = itemsQuery.data?.find((i) => i.id === itemId && i.trip_day_id === dayId);
   const day = daysQuery.data?.find((d) => d.id === dayId);
+  const attachmentsQuery = useTripAttachments(id);
+  const attachments = (attachmentsQuery.data ?? []).filter((a) => a.item_id === itemId);
 
   // Form defaults are taken once; later cache refreshes don't reset what the user typed.
   const initialValues = useMemo(() => (item ? tripItemRowToForm(item) : null), [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,7 +66,17 @@ export default function EditTripItemScreen() {
     <Screen scrollable safeArea="bottom" padded={false}>
       <Stack.Screen options={{ title: t('item.editPlan') }} />
       {initialValues && day ? (
-        <TripItemForm defaultValues={initialValues} submitLabel={t('item.saveChanges')} onSubmit={handleUpdate} />
+        <TripItemForm
+          defaultValues={initialValues}
+          submitLabel={t('item.saveChanges')}
+          onSubmit={handleUpdate}
+          extra={
+            // Files are saved right away, separately from the form (#75).
+            <AttachmentSection>
+              <AttachmentList tripId={id} itemId={itemId} attachments={attachments} canEdit />
+            </AttachmentSection>
+          }
+        />
       ) : (
         <View style={styles.center}>
           {loadError ? (

@@ -6,7 +6,11 @@ import { ThemedText } from '@/components/themed-text';
 import { TripCoverImage } from '@/components/trip/TripCoverImage';
 import { Radii } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CoverSearchError, PATTERN_COLORS, patternCover, searchCoverPhotos, type TripCover } from '@/lib/tripCover';
+import { attachmentErrorKey } from '@/components/trip/AttachmentList';
+import { showDialog } from '@/components/ui/Dialog';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { pickPhoto } from '@/lib/attachments';
+import { CoverSearchError, PATTERN_COLORS, patternCover, searchCoverPhotos, type CoverValue } from '@/lib/tripCover';
 import { useTranslation } from '@/localization';
 
 const PAGE_SIZE = 8;
@@ -15,7 +19,8 @@ const MAX_PAGES = 5;
 /**
  * Cover section of the trip form (#70). When a destination is picked, the
  * best Unsplash photo becomes the cover automatically; "Change cover" shows
- * alternatives and the pattern option.
+ * alternatives, the pattern option and uploading an own photo (#75), which
+ * is uploaded when the trip is saved.
  */
 export function CoverPicker({
   destinationName,
@@ -24,14 +29,15 @@ export function CoverPicker({
   seed,
 }: {
   destinationName: string | null;
-  value: TripCover | null;
-  onChange: (cover: TripCover | null) => void;
+  value: CoverValue | null;
+  onChange: (cover: CoverValue | null) => void;
   /** Same seed the saved trip will use, so the pattern preview matches. */
   seed: string;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   // The destination the current cover was chosen for. Editing a trip starts
   // with its saved destination, so its saved cover is not replaced on open.
   const chosenFor = useRef(destinationName);
@@ -77,6 +83,18 @@ export function CoverPicker({
 
   const pattern = patternCover(seed, value);
 
+  const uploadOwn = async () => {
+    setPicking(true);
+    try {
+      const file = await pickPhoto('library');
+      if (file) onChange({ source: 'local', file });
+    } catch (err) {
+      showDialog(t('auth.error'), t(attachmentErrorKey(err)));
+    } finally {
+      setPicking(false);
+    }
+  };
+
   return (
     <View>
       <TripCoverImage cover={value} seed={seed} credit style={styles.preview}>
@@ -96,13 +114,33 @@ export function CoverPicker({
 
       {open && (
         <>
+          <Pressable
+            onPress={uploadOwn}
+            disabled={picking}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.uploadButton,
+              { borderColor: theme.primary },
+              (pressed || picking) && styles.pressed,
+            ]}
+          >
+            {picking ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : (
+              <Ionicons name="image-outline" size={18} color={theme.primary} />
+            )}
+            <ThemedText type="smallBold" themeColor="primary">
+              {picking ? t('tripMeta.coverUploading') : t('tripMeta.coverUpload')}
+            </ThemedText>
+          </Pressable>
+
           {/* Pattern colours: always available, also when there are no photos. */}
           <View style={styles.colors}>
             <ThemedText type="small" themeColor="textSecondary" style={styles.colorsLabel}>
               {t('tripMeta.coverNone')}
             </ThemedText>
             {PATTERN_COLORS.map((color) => {
-              const selected = value?.source !== 'unsplash' && pattern.color === color;
+              const selected = (!value || value.source === 'pattern') && pattern.color === color;
               return (
                 <Pressable
                   key={color}
@@ -216,6 +254,20 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderWidth: 2,
     borderColor: 'transparent',
+  },
+  uploadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    marginTop: 12,
+    borderRadius: Radii.control,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  pressed: {
+    opacity: 0.6,
   },
   swatchSelected: {
     borderWidth: 3,

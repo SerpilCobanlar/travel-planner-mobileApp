@@ -7,6 +7,7 @@
  * returned URLs, credit the photographer and Unsplash with links, and report a
  * "download" when a photo is set as a cover.
  */
+import type { LocalFile } from '@/lib/attachments';
 import type { Json } from '@/types/database.types';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -27,8 +28,17 @@ export type UnsplashCover = {
 /** A pattern cover in a colour the user picked. */
 export type ColorCover = { source: 'pattern'; color: string };
 
+/** A photo the user uploaded (#75), kept in the private `trip-files` bucket. */
+export type UploadCover = { source: 'upload'; path: string; attachmentId: string };
+
 /** NULL in the database means a pattern cover in the trip's automatic colour. */
-export type TripCover = UnsplashCover | ColorCover;
+export type TripCover = UnsplashCover | ColorCover | UploadCover;
+
+/** A photo picked in the trip form but not uploaded yet; never saved as is. */
+export type LocalCover = { source: 'local'; file: LocalFile };
+
+/** What the trip form holds: a saved kind of cover, or a photo still to upload. */
+export type CoverValue = TripCover | LocalCover;
 
 const isString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
@@ -36,8 +46,15 @@ const isString = (v: unknown): v is string => typeof v === 'string' && v.length 
 export function parseCover(value: Json | null | undefined): TripCover | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
-  if (v.source === 'pattern' && typeof v.color === 'string' && (PATTERN_COLORS as readonly string[]).includes(v.color)) {
+  if (
+    v.source === 'pattern' &&
+    typeof v.color === 'string' &&
+    (PATTERN_COLORS as readonly string[]).includes(v.color)
+  ) {
     return { source: 'pattern', color: v.color };
+  }
+  if (v.source === 'upload' && isString(v.path) && isString(v.attachmentId)) {
+    return { source: 'upload', path: v.path, attachmentId: v.attachmentId };
   }
   if (
     v.source === 'unsplash' &&
@@ -105,7 +122,7 @@ const PATTERN_ICONS = ['airplane', 'earth', 'compass', 'map', 'boat', 'camera'] 
 export type PatternCover = { color: string; icon: (typeof PATTERN_ICONS)[number] };
 
 /** The pattern for a trip: its icon comes from the seed, its colour from the cover or the seed. */
-export function patternCover(seed: string, cover?: TripCover | null): PatternCover {
+export function patternCover(seed: string, cover?: CoverValue | null): PatternCover {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0;
   const n = Math.abs(hash);
