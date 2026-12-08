@@ -17,7 +17,8 @@ import {
   useMyTripRole,
   useTrip,
 } from '@/lib/queries/trips';
-import { toTripColumns, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
+import { toTripColumns, tripToFormValues, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
+import { reportCoverUsed } from '@/lib/tripCover';
 
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -35,16 +36,7 @@ export default function EditTripScreen() {
 
   // Form defaults are taken once; later cache refreshes don't reset what the user typed.
   const initialValues = useMemo<TripFormValues | null>(
-    () =>
-      trip
-        ? {
-            title: trip.title,
-            description: trip.description ?? '',
-            startDate: trip.start_date,
-            endDate: trip.end_date,
-            isPublic: trip.is_public ?? false,
-          }
-        : null,
+    () => (trip ? tripToFormValues(trip) : null),
     [trip?.id] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const loadError = tripQuery.isError ? t('trip.fetchError') : null;
@@ -67,6 +59,12 @@ export default function EditTripScreen() {
     // RLS-blocked updates don't error; they just affect 0 rows.
     if (!updatedRows || updatedRows.length === 0) {
       throw new Error(t('common.noPermission'));
+    }
+
+    // A newly chosen Unsplash photo counts as a "download" (their rules).
+    const before = initialValues?.cover;
+    if (values.cover?.source === 'unsplash' && (before?.source !== 'unsplash' || before.id !== values.cover.id)) {
+      reportCoverUsed(values.cover);
     }
 
     // Days may have been added/removed by the date-range trigger.
@@ -112,7 +110,12 @@ export default function EditTripScreen() {
       <Stack.Screen options={{ title: t('trip.editTrip') }} />
       {initialValues ? (
         <>
-          <TripForm defaultValues={initialValues} submitLabel={t('trip.saveChanges')} onSubmit={handleUpdate} />
+          <TripForm
+            defaultValues={initialValues}
+            submitLabel={t('trip.saveChanges')}
+            onSubmit={handleUpdate}
+            coverSeed={id}
+          />
           {roleQuery.data === 'owner' && (
             <Button
               title={deleteTrip.isPending ? t('common.loading') : t('trip.deleteTrip')}

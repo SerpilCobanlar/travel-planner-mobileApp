@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ThemedText } from '@/components/themed-text';
 import { TextInput } from '@/components/ui/TextInput';
@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { DatePickerField } from '@/components/ui/DatePickerField';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { FieldError } from '@/components/ui/FieldError';
+import { CoverPicker } from '@/components/trip/CoverPicker';
+import { DestinationField } from '@/components/trip/DestinationField';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -25,9 +27,11 @@ interface TripFormProps {
   submitLabel: string;
   /** Save the validated values. Throw an Error with a user-facing message to show it. */
   onSubmit: (values: TripFormOutput) => Promise<void>;
+  /** The trip id (or the id the new trip will get): keeps the pattern cover stable. */
+  coverSeed: string;
 }
 
-export function TripForm({ defaultValues, submitLabel, onSubmit }: TripFormProps) {
+export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: TripFormProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -35,11 +39,15 @@ export function TripForm({ defaultValues, submitLabel, onSubmit }: TripFormProps
   const {
     control,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<TripFormValues, unknown, TripFormOutput>({
     resolver: zodResolver(tripFormSchema),
     defaultValues,
   });
+
+  const destination = useWatch({ control, name: 'destination' });
 
   const submit = handleSubmit(async (values) => {
     setServerError(null);
@@ -60,6 +68,27 @@ export function TripForm({ defaultValues, submitLabel, onSubmit }: TripFormProps
         </View>
       )}
 
+      <ThemedText style={styles.label}>{t('tripMeta.destination')}</ThemedText>
+      <Controller
+        control={control}
+        name="destination"
+        render={({ field }) => (
+          <DestinationField
+            value={field.value}
+            onChange={(next) => {
+              field.onChange(next);
+              // A fresh form gets the place as its title; the user can still change it.
+              if (next && !getValues('title').trim()) {
+                setValue('title', next.name, { shouldValidate: true });
+              }
+            }}
+          />
+        )}
+      />
+      <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+        {t('tripMeta.destinationHint')}
+      </ThemedText>
+
       <ThemedText style={styles.label}>{t('trip.title')}</ThemedText>
       <Controller
         control={control}
@@ -75,6 +104,21 @@ export function TripForm({ defaultValues, submitLabel, onSubmit }: TripFormProps
         )}
       />
       <FieldError message={errors.title?.message} />
+
+      <ThemedText style={styles.label}>{t('tripMeta.cover')}</ThemedText>
+      <Controller
+        control={control}
+        name="cover"
+        render={({ field }) => (
+          <CoverPicker
+            destinationName={destination?.name ?? null}
+            value={field.value}
+            onChange={field.onChange}
+            seed={coverSeed}
+          />
+        )}
+      />
+      <View style={styles.spacer} />
 
       <ThemedText style={styles.label}>{t('trip.description')}</ThemedText>
       <Controller
@@ -154,6 +198,13 @@ const styles = StyleSheet.create({
   label: {
     marginBottom: 8,
     fontWeight: '600',
+  },
+  hint: {
+    marginTop: 6,
+    marginBottom: 16,
+  },
+  spacer: {
+    height: 12,
   },
   textArea: {
     height: 80,

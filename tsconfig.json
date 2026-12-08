@@ -16,5 +16,10 @@
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  // Edge Functions run on Deno and are type-checked by the Supabase CLI.
+  "exclude": [
+    "node_modules",
+    "supabase/functions"
   ]
 }

@@ -1,47 +1,114 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
-import { showDialog } from '@/components/ui/Dialog';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { showDialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/context/AuthContext';
+import { usePreferences } from '@/context/PreferencesContext';
 import TripCard from '@/components/TripCard';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
-import { Button } from '@/components/ui/Button';
-import { useTranslation } from '@/localization';
+import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
+import { ProfileButton } from '@/components/ProfileButton';
+import { InvitationCard } from '@/components/InvitationCard';
+import { tripTimingLabel } from '@/components/trip/TripTimingBadge';
+import { elevation, Radii } from '@/constants/theme';
+import { useTranslation, type TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
-import { TripListItem, useTrips } from '@/lib/queries/trips';
+import { TripListItem, useProfileUsername, useTrips } from '@/lib/queries/trips';
 import { memberErrorKey, useReceivedInvitations, useRespondToInvitation } from '@/lib/queries/members';
-import { PROFILE_BUTTON_SIZE, ProfileButton } from '@/components/ProfileButton';
-import { InvitationCard } from '@/components/InvitationCard';
+import { toDayString, tripTiming } from '@/lib/date';
+import { supabase } from '@/lib/supabaseClient';
 import type { ReceivedInvitation } from '@/lib/tripInvitations';
 
-export default function HomeScreen() {
-  const [activeTab, setActiveTab] = useState<'my_trips' | 'public_trips'>('my_trips');
+type Section = { key: 'ongoing' | 'upcoming' | 'past'; title: TranslationKey; data: TripListItem[] };
 
+function greetingKey(hour: number): TranslationKey {
+  if (hour >= 5 && hour < 12) return 'home.greetingMorning';
+  if (hour >= 18 || hour < 5) return 'home.greetingEvening';
+  return 'home.greetingDay';
+}
+
+/**
+ * Home (#70, layout D): a greeting panel with quick actions on top, then my
+ * trips grouped as ongoing, upcoming and past. Public trips live in Discover.
+ */
+export default function HomeScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { activeTheme } = usePreferences();
   const router = useRouter();
   const { user } = useAuth();
+  const { data: username } = useProfileUsername(user?.id);
 
-  const tripsQuery = useTrips(activeTab === 'my_trips' ? 'mine' : 'public', user?.id);
-  const trips = tripsQuery.data ?? [];
+  const tripsQuery = useTrips('mine', user?.id);
   const loading = tripsQuery.isPending;
   const error = tripsQuery.error ? tripsQuery.error.message : null;
   useRefreshOnFocus(tripsQuery.refetch);
 
-  // Trip invitations waiting for my answer (#58), shown above My Trips.
-  const isMyTrips = activeTab === 'my_trips';
-  const invitationsQuery = useReceivedInvitations(!!user && isMyTrips);
-  const invitations = isMyTrips ? (invitationsQuery.data ?? []) : [];
+  // Trip invitations waiting for my answer (#58), shown above the trips.
+  const invitationsQuery = useReceivedInvitations(!!user);
+  const invitations = invitationsQuery.data ?? [];
   const respond = useRespondToInvitation();
   useRefreshOnFocus(invitationsQuery.refetch);
 
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([tripsQuery.refetch(), isMyTrips ? invitationsQuery.refetch() : null]);
+    await Promise.all([tripsQuery.refetch(), invitationsQuery.refetch()]);
     setRefreshing(false);
+  };
+
+  const sections = useMemo<Section[]>(() => {
+    const ongoing: TripListItem[] = [];
+    const upcoming: TripListItem[] = [];
+    const past: TripListItem[] = [];
+    for (const trip of tripsQuery.data ?? []) {
+      const kind = tripTiming(trip.start_date, trip.end_date).kind;
+      (kind === 'ongoing' ? ongoing : kind === 'upcoming' ? upcoming : past).push(trip);
+    }
+    // The list comes sorted by start date; past trips read best newest first.
+    past.reverse();
+    return (
+      [
+        { key: 'ongoing', title: 'home.ongoing', data: ongoing },
+        { key: 'upcoming', title: 'home.upcoming', data: upcoming },
+        { key: 'past', title: 'home.past', data: past },
+      ] satisfies Section[]
+    ).filter((section) => section.data.length > 0);
+  }, [tripsQuery.data]);
+
+  const current = sections.find((s) => s.key === 'ongoing')?.data[0] ?? null;
+  const next = sections.find((s) => s.key === 'upcoming')?.data[0] ?? null;
+  const focus = current ?? next;
+  const focusTiming = focus ? tripTiming(focus.start_date, focus.end_date) : null;
+
+  const greetingText = (() => {
+    if (focusTiming?.kind === 'ongoing') return t('home.greetingTextOngoing').replace('{n}', String(focusTiming.dayNumber));
+    if (focusTiming?.kind === 'upcoming') {
+      return focusTiming.daysLeft === 1
+        ? t('home.greetingTextTomorrow')
+        : t('home.greetingTextUpcoming').replace('{n}', String(focusTiming.daysLeft));
+    }
+    return t('home.greetingTextNone');
+  })();
+
+  // During a trip, "Today" opens today's day; otherwise the next trip.
+  const openFocus = async () => {
+    if (!focus) return;
+    if (focusTiming?.kind === 'ongoing') {
+      const { data } = await supabase
+        .from('trip_days')
+        .select('id')
+        .eq('trip_id', focus.id)
+        .eq('day_date', toDayString(new Date()))
+        .maybeSingle();
+      if (data) {
+        router.push(`/trips/${focus.id}/days/${data.id}`);
+        return;
+      }
+    }
+    router.push(`/trips/${focus.id}`);
   };
 
   const answer = (invitation: ReceivedInvitation, accept: boolean) =>
@@ -60,192 +127,238 @@ export default function HomeScreen() {
       ]
     );
 
-  const renderInvitations = () =>
-    invitations.length > 0 ? (
-      <View style={styles.invitations}>
-        <ThemedText type="smallBold" style={styles.invitationsTitle}>
-          {t('members.invitationsTitle')} ({invitations.length})
-        </ThemedText>
-        {invitations.map((invitation) => (
-          <InvitationCard
-            key={invitation.id}
-            invitation={invitation}
-            busy={respond.isPending && respond.variables?.invitationId === invitation.id}
-            onAccept={() => answer(invitation, true)}
-            onDecline={() => confirmDecline(invitation)}
-          />
-        ))}
-      </View>
-    ) : null;
+  const quickActions: {
+    key: string;
+    icon: IconSymbolName;
+    color: string;
+    title: string;
+    caption?: string;
+    onPress?: () => void;
+  }[] = [
+    {
+      key: 'new',
+      icon: 'plus',
+      color: theme.primary,
+      title: t('home.newTrip'),
+      onPress: () => router.push('/trips/new'),
+    },
+    {
+      key: 'focus',
+      icon: focusTiming?.kind === 'ongoing' ? 'sun.max.fill' : 'calendar',
+      color: theme.secondary,
+      title: focusTiming?.kind === 'ongoing' ? t('home.today') : t('home.nextTrip'),
+      caption: focusTiming ? tripTimingLabel(focusTiming, t) : t('home.noNextTrip'),
+      onPress: focus ? openFocus : undefined,
+    },
+    {
+      key: 'discover',
+      icon: 'paperplane.fill',
+      color: theme.accentLilac,
+      title: t('home.discover'),
+      onPress: () => router.push('/discover'),
+    },
+  ];
 
-  // Shared trips (someone else's) show "@owner"; my own trips don't.
-  const renderTrip = ({ item }: { item: TripListItem }) => (
-    <TripCard
-      trip={item}
-      ownerUsername={item.owner_id !== user?.id ? item.ownerUsername : null}
-      onPress={() => router.push(`/trips/${item.id}`)}
-    />
+  const header = (
+    <View>
+      <View style={[styles.panel, { backgroundColor: theme.surface }, elevation(activeTheme)]}>
+        <ThemedText type="subtitle" style={styles.greetingTitle} numberOfLines={1}>
+          {t(greetingKey(new Date().getHours()))}
+          {username ? `, ${username}` : ''}
+        </ThemedText>
+        <ThemedText themeColor="textSecondary" style={styles.greetingText}>
+          {greetingText}
+        </ThemedText>
+
+        <View style={styles.quickRow}>
+          {quickActions.map((action) => (
+            <Pressable
+              key={action.key}
+              onPress={action.onPress}
+              disabled={!action.onPress}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.quick,
+                { backgroundColor: theme.background, borderColor: theme.border },
+                pressed && styles.pressed,
+                !action.onPress && styles.disabled,
+              ]}
+            >
+              <View style={[styles.quickIcon, { backgroundColor: action.color + '22' }]}>
+                <IconSymbol name={action.icon} size={20} color={action.color} filled />
+              </View>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {action.title}
+              </ThemedText>
+              {action.caption ? (
+                <ThemedText style={styles.quickCaption} themeColor="textSecondary" numberOfLines={1}>
+                  {action.caption}
+                </ThemedText>
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {invitations.length > 0 && (
+        <View style={styles.invitations}>
+          <ThemedText type="smallBold" style={styles.sectionTitle}>
+            {t('members.invitationsTitle')} ({invitations.length})
+          </ThemedText>
+          {invitations.map((invitation) => (
+            <InvitationCard
+              key={invitation.id}
+              invitation={invitation}
+              busy={respond.isPending && respond.variables?.invitationId === invitation.id}
+              onAccept={() => answer(invitation, true)}
+              onDecline={() => confirmDecline(invitation)}
+            />
+          ))}
+        </View>
+      )}
+
+      {error && (
+        <View style={[styles.errorContainer, { backgroundColor: theme.error + '20' }]}>
+          <ThemedText style={styles.errorText} themeColor="error">
+            {t('auth.error')}: {error}
+          </ThemedText>
+        </View>
+      )}
+    </View>
   );
-
-  const renderEmptyComponent = () => {
-    if (loading) return null;
-    const emptyText = activeTab === 'my_trips' ? t('common.emptyMyTrips') : t('common.emptyTrips');
-    return (
-      <View style={styles.emptyContainer}>
-        <ThemedText style={styles.emptyText} themeColor="textSecondary">
-          {emptyText}
-        </ThemedText>
-      </View>
-    );
-  };
 
   return (
     <Screen safeArea padded={false}>
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <ThemedText style={styles.headerTitle} type="title">
-            Tripath
-          </ThemedText>
-          <View style={styles.headerActions}>
-            {user && (
-              <Button
-                title={`+ ${t('trip.newTrip')}`}
-                onPress={() => router.push('/trips/new')}
-                style={styles.newTripButton}
-              />
-            )}
-            <ProfileButton />
-          </View>
-        </View>
-
-        <View style={styles.tabsContainer}>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'my_trips' && { borderBottomColor: theme.primary, borderBottomWidth: 2 }]}
-            onPress={() => setActiveTab('my_trips')}
-          >
-            <ThemedText
-              style={[styles.tabText, activeTab === 'my_trips' && { color: theme.primary, fontWeight: 'bold' }]}
-            >
-              {t('common.myTrips')}
-            </ThemedText>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === 'public_trips' && { borderBottomColor: theme.primary, borderBottomWidth: 2 }]}
-            onPress={() => setActiveTab('public_trips')}
-          >
-            <ThemedText
-              style={[styles.tabText, activeTab === 'public_trips' && { color: theme.primary, fontWeight: 'bold' }]}
-            >
-              {t('common.publicTrips')}
-            </ThemedText>
-          </TouchableOpacity>
-        </View>
-
-        {error && (
-          <View style={[styles.errorContainer, { backgroundColor: theme.error + '20' }]}>
-            <ThemedText style={styles.errorText} themeColor="error">
-              {t('auth.error')}: {error}
-            </ThemedText>
-          </View>
-        )}
-
-        {loading && trips.length === 0 ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={theme.primary} />
-          </View>
-        ) : (
-          <FlatList
-            data={trips}
-            keyExtractor={(item) => item.id}
-            renderItem={renderTrip}
-            contentContainerStyle={
-              trips.length === 0 ? styles.emptyListContent : styles.listContent
-            }
-            ListHeaderComponent={renderInvitations()}
-            ListEmptyComponent={renderEmptyComponent}
-            refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[theme.primary]} tintColor={theme.primary} />
-            }
-            showsVerticalScrollIndicator={false}
+      {/* Stays put while the list scrolls, so the profile is always one tap away. */}
+      <View style={[styles.topBar, { backgroundColor: theme.background }]}>
+        <ThemedText type="subtitle" style={styles.brand}>
+          Tripath
+        </ThemedText>
+        <ProfileButton />
+      </View>
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <TripCard
+            trip={item}
+            ownerUsername={item.owner_id !== user?.id ? item.ownerUsername : null}
+            onPress={() => router.push(`/trips/${item.id}`)}
           />
         )}
-      </View>
+        renderSectionHeader={({ section }) => (
+          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
+            {t(section.title).toLocaleUpperCase()}
+          </ThemedText>
+        )}
+        stickySectionHeadersEnabled={false}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator style={styles.loader} size="large" color={theme.primary} />
+          ) : error ? null : (
+            <View style={styles.empty}>
+              <ThemedText themeColor="textSecondary" style={styles.emptyText}>
+                {t('home.empty')}
+              </ThemedText>
+            </View>
+          )
+        }
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[theme.primary]} tintColor={theme.primary} />
+        }
+        showsVerticalScrollIndicator={false}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 16,
-  },
-  header: {
+  topBar: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 24,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  // Pill as tall as the profile avatar beside it.
-  newTripButton: {
-    height: PROFILE_BUTTON_SIZE,
     paddingHorizontal: 16,
-    borderRadius: PROFILE_BUTTON_SIZE / 2,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
-  tabsContainer: {
-    flexDirection: 'row',
-    marginBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ccc',
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  tabText: {
-    fontSize: 16,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  brand: {
+    fontSize: 24,
+    lineHeight: 32,
   },
   listContent: {
-    paddingBottom: 20,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 24,
   },
-  emptyListContent: {
-    flexGrow: 1,
+  panel: {
+    borderRadius: Radii.card,
+    padding: 16,
+    marginBottom: 20,
+  },
+  greetingTitle: {
+    fontSize: 24,
+    lineHeight: 32,
+  },
+  greetingText: {
+    marginTop: 2,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+  },
+  quick: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    borderRadius: Radii.control,
+    borderWidth: 1,
+  },
+  quickIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  quickCaption: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  disabled: {
+    opacity: 0.55,
   },
   invitations: {
-    marginBottom: 8,
+    marginBottom: 12,
   },
-  invitationsTitle: {
+  sectionTitle: {
     marginBottom: 8,
+    letterSpacing: 0.5,
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  loader: {
+    marginTop: 40,
+  },
+  empty: {
     paddingHorizontal: 20,
+    paddingVertical: 32,
   },
   emptyText: {
     fontSize: 16,
     textAlign: 'center',
-    fontStyle: 'italic',
     lineHeight: 24,
   },
   errorContainer: {
     padding: 12,
-    borderRadius: 12,
+    borderRadius: Radii.control,
     marginBottom: 16,
   },
   errorText: {

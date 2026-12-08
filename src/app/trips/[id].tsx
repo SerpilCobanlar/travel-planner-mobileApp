@@ -14,6 +14,9 @@ import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
 import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
+import { TripCoverImage } from '@/components/trip/TripCoverImage';
+import { TripTimingBadge } from '@/components/trip/TripTimingBadge';
+import { parseCover } from '@/lib/tripCover';
 
 // Members open from the header instead of a tab: they're needed less often.
 type TripTab = 'plan' | 'map' | 'ideas' | 'reservations' | 'list';
@@ -116,7 +119,6 @@ export default function TripDetailScreen() {
     );
   }
 
-  const badgeColor = trip.is_public ? theme.primary : theme.textSecondary;
 
   const renderPlan = () => (
     <FlatList
@@ -166,16 +168,28 @@ export default function TripDetailScreen() {
     <Screen safeArea="bottom" padded={false}>
       <Stack.Screen options={{ title: trip.title || t('trip.details'), headerRight }} />
 
-      <View style={styles.summary}>
-        <ThemedText type="smallBold" themeColor="textSecondary">
-          {formatDayRange(trip.start_date, trip.end_date)}
-        </ThemedText>
-        <View style={[styles.badge, { borderColor: badgeColor }]}>
-          <ThemedText style={[styles.badgeText, { color: badgeColor }]}>
-            {trip.is_public ? t('trip.isPublic') : t('trip.isPrivate')}
-          </ThemedText>
+      {/* Cover header (#70): destination, dates, countdown and visibility. */}
+      <TripCoverImage cover={parseCover(trip.cover)} seed={trip.id} credit style={styles.cover}>
+        <View style={styles.coverContent}>
+          <View style={styles.coverBadges}>
+            <TripTimingBadge start={trip.start_date} end={trip.end_date} onImage />
+            <View style={styles.visibility}>
+              <ThemedText style={styles.visibilityText}>
+                {trip.is_public ? t('trip.isPublic') : t('trip.isPrivate')}
+              </ThemedText>
+            </View>
+          </View>
+          {trip.destination_name ? (
+            <View style={styles.coverRow}>
+              <IconSymbol name="mappin" size={16} color="#FFFFFF" filled />
+              <ThemedText style={styles.coverDestination} numberOfLines={1}>
+                {trip.destination_name}
+              </ThemedText>
+            </View>
+          ) : null}
+          <ThemedText style={styles.coverDates}>{formatDayRange(trip.start_date, trip.end_date)}</ThemedText>
         </View>
-      </View>
+      </TripCoverImage>
 
       <TripTabBar tabs={tabs} selected={selected} onSelect={selectTab} />
 
@@ -191,23 +205,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  summary: {
+  cover: {
+    height: 170,
+  },
+  coverContent: {
+    padding: 16,
+    gap: 4,
+  },
+  coverBadges: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 4,
+  },
+  visibility: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  visibilityText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+  },
+  coverRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 4,
+    gap: 4,
   },
-  badge: {
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+  coverDestination: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '900',
+    flexShrink: 1,
   },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: 'bold',
+  coverDates: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   body: {
     flex: 1,

@@ -235,8 +235,13 @@ export type Database = {
       }
       trips: {
         Row: {
+          cover: Json | null
           created_at: string | null
           description: string | null
+          destination_country: string | null
+          destination_lat: number | null
+          destination_lng: number | null
+          destination_name: string | null
           end_date: string
           id: string
           is_public: boolean | null
@@ -246,8 +251,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cover?: Json | null
           created_at?: string | null
           description?: string | null
+          destination_country?: string | null
+          destination_lat?: number | null
+          destination_lng?: number | null
+          destination_name?: string | null
           end_date: string
           id?: string
           is_public?: boolean | null
@@ -257,8 +267,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cover?: Json | null
           created_at?: string | null
           description?: string | null
+          destination_country?: string | null
+          destination_lat?: number | null
+          destination_lng?: number | null
+          destination_name?: string | null
           end_date?: string
           id?: string
           is_public?: boolean | null
