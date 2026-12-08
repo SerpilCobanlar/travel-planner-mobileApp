@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Stack, useRouter, useLocalSearchParams, RelativePathString } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { TripItemForm } from '@/components/TripItemForm';
@@ -6,12 +6,17 @@ import { useTranslation } from '@/localization';
 import { supabase } from '@/lib/supabaseClient';
 import { emptyTripItemForm, toTripItemColumns, TripItemFormOutput } from '@/lib/validation/tripItem';
 import { useInvalidateTrip } from '@/lib/queries/trips';
+import { AttachmentSection, attachmentErrorKey, PendingAttachmentList } from '@/components/trip/AttachmentList';
+import { showDialog } from '@/components/ui/Dialog';
+import { uploadAttachment, type LocalFile } from '@/lib/attachments';
 
 export default function AddTripItemScreen() {
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
   const router = useRouter();
   const { t } = useTranslation();
   const invalidateTrip = useInvalidateTrip();
+  // Files picked before the plan exists; uploaded right after it is created (#75).
+  const [files, setFiles] = useState<LocalFile[]>([]);
 
   const handleCreate = async (values: TripItemFormOutput) => {
     // Make sure the day belongs to this trip (RLS also enforces membership).
@@ -39,17 +44,32 @@ export default function AddTripItemScreen() {
       throw new Error(t('item.createError'));
     }
 
-    const { error: insertError } = await supabase.from('trip_items').insert({
-      ...toTripItemColumns(values, day.day_date),
-      trip_id: id,
-      trip_day_id: dayId,
-      sort_order: last.length > 0 ? last[0].sort_order + 1 : 0,
-    });
+    const { data: created, error: insertError } = await supabase
+      .from('trip_items')
+      .insert({
+        ...toTripItemColumns(values, day.day_date),
+        trip_id: id,
+        trip_day_id: dayId,
+        sort_order: last.length > 0 ? last[0].sort_order + 1 : 0,
+      })
+      .select('id')
+      .single();
 
-    if (insertError) {
+    if (insertError || !created) {
       console.error('CREATE_TRIP_ITEM_ERROR', insertError);
       throw new Error(t('item.createError'));
     }
+
+    // The plan is saved; a file that fails is reported but doesn't undo it.
+    let uploadError: unknown = null;
+    for (const file of files) {
+      try {
+        await uploadAttachment({ tripId: id, kind: 'item', itemId: created.id, file });
+      } catch (err) {
+        uploadError = err;
+      }
+    }
+    if (uploadError) showDialog(t('auth.error'), t(attachmentErrorKey(uploadError)));
 
     await invalidateTrip(id);
 
@@ -67,6 +87,11 @@ export default function AddTripItemScreen() {
         defaultValues={emptyTripItemForm}
         submitLabel={t('item.createPlan')}
         onSubmit={handleCreate}
+        extra={
+          <AttachmentSection>
+            <PendingAttachmentList files={files} onChange={setFiles} />
+          </AttachmentSection>
+        }
       />
     </Screen>
   );

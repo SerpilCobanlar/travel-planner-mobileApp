@@ -422,3 +422,8 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# #75: called by pg_cron without a user token; the function checks a secret
+# header or a signed-in user itself.
+[functions.storage-cleanup]
+verify_jwt = false

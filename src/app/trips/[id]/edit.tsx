@@ -10,15 +10,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
-import {
-  NoRowsAffectedError,
-  useDeleteTrip,
-  useInvalidateTrip,
-  useMyTripRole,
-  useTrip,
-} from '@/lib/queries/trips';
+import { NoRowsAffectedError, useDeleteTrip, useInvalidateTrip, useMyTripRole, useTrip } from '@/lib/queries/trips';
 import { toTripColumns, tripToFormValues, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
 import { reportCoverUsed } from '@/lib/tripCover';
+import { removeUnusedCovers, resolveCover } from '@/lib/attachments';
+import { attachmentErrorKey } from '@/components/trip/AttachmentList';
 
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,11 +38,24 @@ export default function EditTripScreen() {
   const loadError = tripQuery.isError ? t('trip.fetchError') : null;
 
   const handleUpdate = async (values: TripFormOutput) => {
+    // A photo picked on the device is uploaded first (#75).
+    let cover;
+    try {
+      cover = await resolveCover(id, values.cover);
+    } catch (err) {
+      throw new Error(t(attachmentErrorKey(err)));
+    }
+
     const { data: updatedRows, error } = await supabase
       .from('trips')
-      .update(toTripColumns(values))
+      .update(toTripColumns(values, cover))
       .eq('id', id)
       .select('id');
+
+    // The new photo isn't used if the trip couldn't be saved.
+    if ((error || !updatedRows?.length) && values.cover?.source === 'local') {
+      await removeUnusedCovers(id, initialValues?.cover?.source === 'upload' ? initialValues.cover : null);
+    }
 
     if (error) {
       // Expected business rule from sync_trip_days_on_update: not a crash, no console error.
@@ -63,8 +72,12 @@ export default function EditTripScreen() {
 
     // A newly chosen Unsplash photo counts as a "download" (their rules).
     const before = initialValues?.cover;
-    if (values.cover?.source === 'unsplash' && (before?.source !== 'unsplash' || before.id !== values.cover.id)) {
-      reportCoverUsed(values.cover);
+    if (cover?.source === 'unsplash' && (before?.source !== 'unsplash' || before.id !== cover.id)) {
+      reportCoverUsed(cover);
+    }
+    // A replaced uploaded photo is deleted.
+    if (before?.source === 'upload' && (cover?.source !== 'upload' || cover.attachmentId !== before.attachmentId)) {
+      await removeUnusedCovers(id, cover);
     }
 
     // Days may have been added/removed by the date-range trigger.

@@ -3,7 +3,7 @@
  * Error messages are translation keys; the form translates them with t().
  */
 import { z } from 'zod';
-import { coverToJson, parseCover, type TripCover } from '@/lib/tripCover';
+import { coverToJson, parseCover, type CoverValue, type TripCover } from '@/lib/tripCover';
 import { createSearchSessionToken } from '@/lib/mapboxSearch';
 import type { Database } from '@/types/database.types';
 
@@ -25,7 +25,7 @@ export const tripFormSchema = z
     isPublic: z.boolean(),
     // Picked from search results, so they are already valid (#70).
     destination: z.custom<Destination | null>(),
-    cover: z.custom<TripCover | null>(),
+    cover: z.custom<CoverValue | null>(),
   })
   .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, {
     path: ['endDate'],
@@ -47,8 +47,8 @@ export const emptyTripForm: TripFormValues = {
   cover: null,
 };
 
-/** Validated form values → `trips` table columns. */
-export function toTripColumns(values: TripFormOutput) {
+/** Validated form values → `trips` columns. `cover` is the form's cover once uploaded (resolveCover). */
+export function toTripColumns(values: TripFormOutput, cover: TripCover | null) {
   return {
     title: values.title,
     description: values.description || null,
@@ -59,7 +59,7 @@ export function toTripColumns(values: TripFormOutput) {
     destination_country: values.destination?.countryCode ?? null,
     destination_lat: values.destination?.latitude ?? null,
     destination_lng: values.destination?.longitude ?? null,
-    cover: coverToJson(values.cover),
+    cover: coverToJson(cover),
   };
 }
 

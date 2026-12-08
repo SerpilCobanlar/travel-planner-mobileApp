@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
+import { requestStorageCleanup } from '@/lib/attachments';
 import { getMyTripRole, TripRole } from '@/lib/tripMembers';
 import { orderTripItems } from '@/lib/planOrder';
 import type { Database } from '@/types/database.types';
@@ -179,6 +180,8 @@ export function useDeleteTripItem(tripId: string) {
       if (error) throw error;
       // RLS-blocked deletes don't error; they just affect 0 rows.
       if (!data || data.length === 0) throw new NoRowsAffectedError();
+      // The plan's files were queued for removal by the database (#75).
+      requestStorageCleanup();
     },
     onMutate: async (itemId) => {
       await queryClient.cancelQueries({ queryKey: key });
@@ -202,6 +205,8 @@ export function useDeleteTrip() {
       const { data, error } = await supabase.from('trips').delete().eq('id', tripId).select('id');
       if (error) throw error;
       if (!data || data.length === 0) throw new NoRowsAffectedError();
+      // The trip's files were queued for removal by the database (#75).
+      requestStorageCleanup();
     },
     onSuccess: (_data, tripId) => {
       queryClient.removeQueries({ queryKey: tripKeys.detail(tripId) });
