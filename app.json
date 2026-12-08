@@ -40,6 +40,24 @@
           "organization": "tripath2507",
           "project": "travel-planner-mobileapp"
         }
+      ],
+      "expo-image",
+      "expo-web-browser",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tripath uses your photos so you can attach tickets and pictures to your trips.",
+          "cameraPermission": "Tripath uses the camera so you can photograph tickets and documents for your trips.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Tripath adds your trip plans to your calendar.",
+          "remindersPermission": false
+        }
       ]
     ],
     "experiments": {
