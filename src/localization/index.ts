@@ -307,6 +307,16 @@ export const dictionaries = {
       dateRangeRejectedItems: 'Tarih aralığı değiştirilemiyor. Yeni tarih aralığının dışında kalan günlerde planlar bulunuyor.',
     },
     // Trip Item
+    tripMap: {
+      allDays: "Tüm günler",
+      idea: "Fikir",
+      openInGoogleMaps: "Google Maps'te aç",
+      directions: "Yol tarifi",
+      openRoute: "Rotayı Google Maps'te aç",
+      routeTooLong: "Google Maps en fazla {max} durağı sırayla açabiliyor.",
+      openError: "Google Maps açılamadı.",
+      empty: "Bu gezide henüz konumu olan plan ya da fikir yok. Plan veya fikir eklerken haritadan konum seçince burada görünür.",
+    },
     ideas: {
       add: 'Fikir ekle',
       edit: 'Fikri düzenle',
@@ -791,6 +801,16 @@ export const dictionaries = {
       dateRangeRejectedItems: "The date range can't be changed because days outside the new range contain plans.",
     },
     // Trip Item
+    tripMap: {
+      allDays: "All days",
+      idea: "Idea",
+      openInGoogleMaps: "Open in Google Maps",
+      directions: "Directions",
+      openRoute: "Open route in Google Maps",
+      routeTooLong: "Google Maps can open up to {max} stops in order.",
+      openError: "Couldn't open Google Maps.",
+      empty: "This trip has no plans or ideas with a location yet. Pick a place on the map when adding one and it shows up here.",
+    },
     ideas: {
       add: 'Add idea',
       edit: 'Edit idea',
