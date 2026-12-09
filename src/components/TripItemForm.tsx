@@ -55,6 +55,11 @@ interface TripItemFormProps {
   onSubmit: (values: TripItemFormOutput) => Promise<void>;
   /** Shown just above the save button, e.g. the plan's files (#75). */
   extra?: React.ReactNode;
+  /**
+   * 'idea' (#73): an idea has no day, so no fixed time (only a duration), and
+   * it can be made private. Default 'plan'.
+   */
+  variant?: 'plan' | 'idea';
 }
 
 /** Fields that live in the collapsible "Details" section. */
@@ -68,7 +73,8 @@ function hasDetails(values: TripItemFormValues): boolean {
   );
 }
 
-export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: TripItemFormProps) {
+export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, variant = 'plan' }: TripItemFormProps) {
+  const isIdea = variant === 'idea';
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
@@ -88,8 +94,9 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
   // Once the user picks duration/fixed time themselves, subtypes stop changing it.
-  const timeModeTouched = useRef(isEdit);
-  // Same for the reservation switch (#76); opened from the Reservations tab it starts on.
+  // Ideas have no fixed time, so subtypes never switch to it.
+  const timeModeTouched = useRef(isEdit || variant === 'idea');
+  // Same for the reservation switch (#76).
   const reservationTouched = useRef(isEdit || defaultValues.reservation);
 
   const {
@@ -123,7 +130,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
   const hasLocation = latitude !== null && longitude !== null;
   // Transport, stay and event plans can be reservations (#76). Their details
   // then get their own open section instead of waiting under "Details".
-  const canReserve = categoryPicked && RESERVATION_CATEGORIES.has(category.key);
+  const canReserve = !isIdea && categoryPicked && RESERVATION_CATEGORIES.has(category.key);
   const fieldsInline = canReserve && reservation;
 
   // Pick up the location chosen on the location picker screen when we come back.
@@ -433,14 +440,20 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
       {/* Duration or fixed time */}
       <View style={styles.section}>
         <ThemedText style={styles.label}>{t('item.when')}</ThemedText>
-        <ToggleRow
-          labelFalse={t('item.duration')}
-          labelTrue={t('item.fixedTime')}
-          value={fixedTime}
-          onValueChange={setTimeMode}
-        />
+        {isIdea ? (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.ideaHint}>
+            {t('ideas.durationHint')}
+          </ThemedText>
+        ) : (
+          <ToggleRow
+            labelFalse={t('item.duration')}
+            labelTrue={t('item.fixedTime')}
+            value={fixedTime}
+            onValueChange={setTimeMode}
+          />
+        )}
 
-        {fixedTime ? (
+        {fixedTime && !isIdea ? (
           <View style={styles.row}>
             <View style={styles.halfCol}>
               <Controller
@@ -601,6 +614,29 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
             )}
           />
         </View>
+      )}
+
+      {isIdea && (
+        <Controller
+          control={control}
+          name="isPrivate"
+          render={({ field }) => (
+            <View style={[styles.privateRow, { borderTopColor: theme.border }]}>
+              <View style={styles.privateText}>
+                <ThemedText style={styles.switchLabel}>{t('ideas.privateLabel')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('ideas.privateHint')}
+                </ThemedText>
+              </View>
+              <Switch
+                value={field.value}
+                onValueChange={field.onChange}
+                trackColor={{ true: theme.primary, false: theme.border }}
+                thumbColor={theme.surface}
+              />
+            </View>
+          )}
+        />
       )}
 
       {extra}
@@ -764,6 +800,21 @@ const styles = StyleSheet.create({
   },
   switchLabel: {
     fontWeight: '600',
+  },
+  ideaHint: {
+    marginBottom: 12,
+  },
+  privateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  privateText: {
+    flex: 1,
+    gap: 2,
   },
   textArea: {
     height: 80,

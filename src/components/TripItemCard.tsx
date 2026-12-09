@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { showDialog } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { ThemedText } from '@/components/themed-text';
-import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
+import { CategoryIconView, IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { categoryForType, iconForType } from '@/constants/categories';
 import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
@@ -36,6 +36,14 @@ interface TripItemCardProps {
   hideDuration?: boolean;
   /** Rendered under the notes, e.g. the plan's file chips (#75). */
   attachments?: React.ReactNode;
+  /**
+   * Who added it (#73), shown in the idea pool: a username, null for someone
+   * who left the trip. Omit to show nothing.
+   */
+  author?: string | null;
+  /** Label and icon of the move action; defaults to "Move" with a calendar. */
+  moveLabel?: string;
+  moveIcon?: IconSymbolName;
 }
 
 function timeLabel(item: TripItem, scheduled: ScheduledTime | null | undefined, hideDuration: boolean, t: (k: 'item.durationM' | 'item.durationH' | 'item.durationHM') => string) {
@@ -63,6 +71,9 @@ export default function TripItemCard({
   travelMode = 'walking',
   hideDuration = false,
   attachments,
+  author,
+  moveLabel,
+  moveIcon = 'calendar',
 }: TripItemCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -157,6 +168,22 @@ export default function TripItemCard({
         </ThemedText>
       ) : null}
 
+      {author !== undefined || item.is_private ? (
+        <View style={styles.metaRow}>
+          {author !== undefined ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {author ? t('ideas.addedBy').replace('{username}', author) : t('ideas.formerMember')}
+            </ThemedText>
+          ) : null}
+          {item.is_private ? (
+            <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
+              <IconSymbol name="lock" size={12} color={theme.text} />
+              <ThemedText style={[styles.badgeText, { color: theme.text }]}>{t('ideas.onlyMe')}</ThemedText>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {attachments ? <View style={styles.attachments}>{attachments}</View> : null}
 
       {/* Footer: the place, then the actions as pill buttons */}
@@ -195,8 +222,8 @@ export default function TripItemCard({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <IconSymbol name="calendar" size={15} color={theme.text} />
-                    <ThemedText style={styles.pillText}>{t('item.move')}</ThemedText>
+                    <IconSymbol name={moveIcon} size={15} color={theme.text} />
+                    <ThemedText style={styles.pillText}>{moveLabel ?? t('item.move')}</ThemedText>
                   </Pressable>
                 )}
 
@@ -373,5 +400,12 @@ const styles = StyleSheet.create({
   },
   attachments: {
     marginTop: 8,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
   },
 });

@@ -235,11 +235,13 @@ export type Database = {
         Row: {
           cost: number | null
           created_at: string
+          created_by: string | null
           currency: string | null
           details: Json
           duration_minutes: number | null
           end_at: string | null
           id: string
+          is_private: boolean
           latitude: number | null
           longitude: number | null
           notes: string | null
@@ -254,11 +256,13 @@ export type Database = {
         Insert: {
           cost?: number | null
           created_at?: string
+          created_by?: string | null
           currency?: string | null
           details?: Json
           duration_minutes?: number | null
           end_at?: string | null
           id?: string
+          is_private?: boolean
           latitude?: number | null
           longitude?: number | null
           notes?: string | null
@@ -273,11 +277,13 @@ export type Database = {
         Update: {
           cost?: number | null
           created_at?: string
+          created_by?: string | null
           currency?: string | null
           details?: Json
           duration_minutes?: number | null
           end_at?: string | null
           id?: string
+          is_private?: boolean
           latitude?: number | null
           longitude?: number | null
           notes?: string | null

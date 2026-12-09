@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Pressable, TouchableOpacity } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
 import { Screen } from '@/components/ui/Screen';
@@ -12,6 +12,9 @@ import { useTripDays, useTripItems } from '@/lib/queries/trips';
 import { isStay } from '@/lib/reservations';
 import type { DirectionProfile } from '@/lib/mapboxDirections';
 import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
+import { MAX_GOOGLE_ROUTE_STOPS, openGoogleMaps, routeUrl } from '@/lib/googleMaps';
+import { IconSymbol } from '@/components/ui/IconSymbol';
+import { showDialog } from '@/components/ui/Dialog';
 
 initializeMapbox();
 
@@ -61,6 +64,14 @@ export default function DayMapScreen() {
   else if (items.length === 1) routeError = t('trip.routeMinTwoLocations');
   else if (items.length > MAX_ROUTE_POINTS) routeError = t('trip.routeMax25Locations');
   else if (canRoute && routeQuery.isError) routeError = t('trip.routeCreateError');
+
+  const googleRoute = routeUrl(
+    items.map((i) => ({ latitude: i.latitude!, longitude: i.longitude! })),
+    profile
+  );
+  const openRouteInGoogleMaps = async () => {
+    if (googleRoute && !(await openGoogleMaps(googleRoute))) showDialog(t('auth.error'), t('tripMap.openError'));
+  };
 
   const formatDistance = (meters: number) => {
     if (meters < 1000) return `${Math.round(meters)} m`;
@@ -181,9 +192,11 @@ export default function DayMapScreen() {
               <Mapbox.LineLayer
                 id="routeLine"
                 style={{
-                  lineColor: theme.primary,
-                  lineWidth: 4,
-                  lineOpacity: 0.7,
+                  // Aegean turquoise, not the orange primary: the map style
+                  // draws motorways orange, so an orange route was hard to tell apart (#74).
+                  lineColor: theme.secondary,
+                  lineWidth: 5,
+                  lineOpacity: 0.85,
                   lineJoin: 'round',
                   lineCap: 'round',
                 }}
@@ -198,7 +211,7 @@ export default function DayMapScreen() {
                   symbolSpacing: 80,
                   textField: '>',
                   textSize: 16,
-                  textColor: theme.primary,
+                  textColor: theme.secondary,
                   textHaloColor: '#ffffff',
                   textHaloWidth: 1.5,
                   textKeepUpright: false,
@@ -288,6 +301,32 @@ export default function DayMapScreen() {
               </ThemedText>
             </View>
           )}
+
+          {/* Hand the day's route to Google Maps (#74), stops in plan order. */}
+          {ordered && items.length >= 2 && (
+            googleRoute ? (
+              <Pressable
+                onPress={openRouteInGoogleMaps}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.googleButton,
+                  { backgroundColor: theme.primary },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <IconSymbol name="location.fill" size={16} color={theme.onPrimary} />
+                <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+                  {t('tripMap.openRoute')}
+                </ThemedText>
+              </Pressable>
+            ) : (
+              <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('tripMap.routeTooLong').replace('{max}', String(MAX_GOOGLE_ROUTE_STOPS))}
+                </ThemedText>
+              </View>
+            )
+          )}
         </View>
 
         {selectedItem && (
@@ -371,6 +410,19 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    height: 40,
+    borderRadius: 999,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   summaryCard: {
     paddingHorizontal: 16,

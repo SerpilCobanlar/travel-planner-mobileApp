@@ -62,6 +62,8 @@ export const tripItemFormSchema = z
     fields: z.record(z.string(), z.union([z.string(), z.boolean()]).optional()),
     // #76: also listed in the Reservations tab; only for transport, stay and event.
     reservation: z.boolean(),
+    // Only for ideas (#73): only the author can see the idea.
+    isPrivate: z.boolean(),
   })
   .superRefine((v, ctx) => {
     const cost = parseCost(v.cost);
@@ -108,6 +110,7 @@ export const emptyTripItemForm: TripItemFormValues = {
   placeAddress: null,
   fields: {},
   reservation: false,
+  isPrivate: false,
 };
 
 interface TripItemRowLike {
@@ -122,6 +125,7 @@ interface TripItemRowLike {
   latitude: number | null;
   longitude: number | null;
   details: unknown;
+  is_private: boolean;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -165,6 +169,7 @@ export function tripItemRowToForm(row: TripItemRowLike, secretFields: ItemFieldV
     placeAddress: readPlace(row.details)?.address ?? null,
     fields: { ...readFields(row.details), ...secretFields },
     reservation: asObject(row.details).reservation === true,
+    isPrivate: row.is_private,
   };
 }
 
@@ -184,9 +189,11 @@ export function cleanFields(type: ItemType, fields: Record<string, string | bool
  * Validated form values + the day's date → `trip_items` columns.
  * `previousDetails` (on edit) keeps details keys this form doesn't manage.
  */
-export function toTripItemColumns(values: TripItemFormOutput, dayDate: string, previousDetails: unknown = {}) {
+export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | null, previousDetails: unknown = {}) {
+  // An idea (#73) has no day, so no fixed time; only ideas can be private.
+  const isIdea = dayDate === null;
   const cost = parseCost(values.cost);
-  const fixed = values.fixedTime && values.startTime !== null;
+  const fixed = !isIdea && values.fixedTime && values.startTime !== null;
   // Secret fields are saved separately (toItemSecretFields).
   const fields = Object.fromEntries(
     Object.entries(cleanFields(values.type, values.fields)).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey))
@@ -196,7 +203,8 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string, p
   const details: Record<string, unknown> = { ...otherDetails };
   if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(fields).length > 0) details.fields = fields;
-  if (values.reservation && RESERVATION_CATEGORIES.has(categoryForType(values.type).key)) details.reservation = true;
+  // Ideas aren't in the Reservations tab; one becomes a reservation once it's in a day.
+  if (!isIdea && values.reservation && RESERVATION_CATEGORIES.has(categoryForType(values.type).key)) details.reservation = true;
 
   return {
     type: values.type,
@@ -205,12 +213,13 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string, p
     cost,
     // A currency only makes sense with a positive amount
     currency: cost !== null && cost > 0 ? values.currency : null,
-    start_at: fixed ? combineDayAndTime(dayDate, values.startTime!) : null,
-    end_at: fixed && values.endTime ? combineDayAndTime(dayDate, values.endTime) : null,
+    start_at: fixed ? combineDayAndTime(dayDate!, values.startTime!) : null,
+    end_at: fixed && values.endTime ? combineDayAndTime(dayDate!, values.endTime) : null,
     duration_minutes: fixed ? null : values.durationMinutes,
     latitude: values.latitude,
     longitude: values.longitude,
     details: details as Json,
+    is_private: isIdea && values.isPrivate,
   };
 }
 
