@@ -40,7 +40,15 @@ export type FieldKey =
   | 'ticketRequired'
   | 'venue'
   | 'checkIn'
-  | 'checkOut';
+  | 'checkOut'
+  // Reservation details (#76)
+  | 'pnr'
+  | 'passengers'
+  | 'bookingNo'
+  | 'room'
+  | 'contact'
+  | 'ticketNo'
+  | 'partySize';
 
 export type Category = {
   key: CategoryKey;
@@ -79,10 +87,12 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
     fields: [
       { key: 'company', kind: 'text' },
       { key: 'number', kind: 'text' },
+      { key: 'pnr', kind: 'text' },
       { key: 'from', kind: 'text' },
       { key: 'to', kind: 'text' },
       { key: 'seat', kind: 'text' },
       { key: 'gate', kind: 'text' },
+      { key: 'passengers', kind: 'text' },
     ],
   },
   food: {
@@ -90,7 +100,12 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
     color: '#EE6A2C',
     icon: ion('restaurant'),
     subtypes: ['breakfast', 'lunch', 'dinner', 'cafe', 'snack', 'bar', 'restaurant'],
-    fields: [{ key: 'cuisine', kind: 'text' }],
+    fields: [
+      { key: 'cuisine', kind: 'text' },
+      { key: 'bookingNo', kind: 'text' },
+      { key: 'partySize', kind: 'text' },
+      { key: 'contact', kind: 'text' },
+    ],
   },
   sight: {
     key: 'sight',
@@ -106,6 +121,7 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
     subtypes: ['concert', 'theater', 'workshop', 'tour', 'activity'],
     fields: [
       { key: 'venue', kind: 'text' },
+      { key: 'ticketNo', kind: 'text' },
       { key: 'seat', kind: 'text' },
     ],
   },
@@ -114,9 +130,12 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
     color: '#8A6440',
     icon: ion('bed'),
     subtypes: ['hotel', 'home', 'hostel', 'camping', 'accommodation'],
+    // Check-in is the day the stay belongs to; dates and times are asked by
+    // the reservation form, these are the rest (#76).
     fields: [
-      { key: 'checkIn', kind: 'time' },
-      { key: 'checkOut', kind: 'time' },
+      { key: 'bookingNo', kind: 'text' },
+      { key: 'room', kind: 'text' },
+      { key: 'contact', kind: 'text' },
     ],
   },
   note: {
@@ -129,6 +148,12 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
 };
 
 export const CATEGORY_ORDER: CategoryKey[] = ['transport', 'food', 'sight', 'event', 'stay', 'note'];
+
+/**
+ * Categories in the plan form. Stays aren't plans in the day's flow (#76):
+ * they are added as reservations and show as check-in, tonight and check-out.
+ */
+export const PLAN_CATEGORY_ORDER: CategoryKey[] = CATEGORY_ORDER.filter((key) => key !== 'stay');
 
 /** Subtype icons where they say more than the category icon. */
 const SUBTYPE_ICONS: Partial<Record<ItemType, CategoryIcon>> = {
@@ -167,6 +192,58 @@ export const FIXED_TIME_SUBTYPES: ReadonlySet<ItemType> = new Set<ItemType>([
   'ferry',
   'concert',
   'theater',
+]);
+
+/**
+ * Reservations (#76): plans of these categories can be marked as a reservation
+ * (`details.reservation`) and then also show in the Reservations tab.
+ */
+export const RESERVATION_CATEGORIES: ReadonlySet<CategoryKey> = new Set<CategoryKey>([
+  'transport',
+  'stay',
+  'food',
+  'event',
+]);
+
+/** Subtypes that are usually booked, so a new plan starts as a reservation. */
+export const RESERVATION_SUBTYPES: ReadonlySet<ItemType> = new Set<ItemType>([
+  'flight',
+  'bus',
+  'train',
+  'ferry',
+  'hotel',
+  'home',
+  'hostel',
+  'camping',
+  'accommodation',
+  'concert',
+  'theater',
+]);
+
+/**
+ * Fields kept out of trip_items.details, which visitors of a public trip can
+ * read: they are saved in trip_item_secrets, readable by members only (#76).
+ */
+export const SECRET_FIELDS: ReadonlySet<FieldKey> = new Set<FieldKey>([
+  'pnr',
+  'passengers',
+  'bookingNo',
+  'room',
+  'contact',
+  'ticketNo',
+  'seat',
+]);
+
+/** Fields people copy during a trip (long press on the Reservations tab). */
+export const COPYABLE_FIELDS: ReadonlySet<FieldKey> = new Set<FieldKey>([
+  'pnr',
+  'number',
+  'bookingNo',
+  'ticketNo',
+  'seat',
+  'gate',
+  'room',
+  'contact',
 ]);
 
 const TYPE_TO_CATEGORY = Object.fromEntries(

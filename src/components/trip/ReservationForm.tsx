@@ -1,0 +1,544 @@
+import { RelativePathString, useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/Button';
+import { CalendarSheet } from '@/components/ui/CalendarSheet';
+import { FieldError } from '@/components/ui/FieldError';
+import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
+import { SelectField } from '@/components/ui/SelectField';
+import { TextInput } from '@/components/ui/TextInput';
+import { TimePickerField } from '@/components/ui/TimePickerField';
+import { CATEGORIES, iconForType, isOtherSubtype, otherSubtype, type ItemType } from '@/constants/categories';
+import { getCurrencyOptions } from '@/constants/currencies';
+import { Radii } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { formatDayDate } from '@/lib/date';
+import { getPickedLocation } from '@/lib/locationStore';
+import { daysBetween, RESERVATION_ORDER, type ReservationCategory } from '@/lib/reservations';
+import {
+  reservationCategory,
+  validateReservation,
+  type ReservationErrors,
+  type ReservationFormValues,
+} from '@/lib/validation/reservation';
+import { parseCost } from '@/lib/validation/tripItem';
+import { useTranslation, type TranslationKey } from '@/localization';
+
+/** Subtypes offered per kind; walking is never booked. */
+const SUBTYPES: Record<ReservationCategory, readonly ItemType[]> = {
+  transport: CATEGORIES.transport.subtypes.filter((s) => s !== 'walk'),
+  stay: CATEGORIES.stay.subtypes,
+  food: CATEGORIES.food.subtypes,
+  event: CATEGORIES.event.subtypes,
+};
+
+/** Labels of the two time fields per kind. */
+const TIME_LABELS: Record<ReservationCategory, [TranslationKey, TranslationKey]> = {
+  transport: ['reservations.departureTime', 'reservations.arrivalTime'],
+  stay: ['item.fields.checkIn', 'item.fields.checkOut'],
+  food: ['reservations.time', 'item.endTime'],
+  event: ['item.startTime', 'item.endTime'],
+};
+
+/**
+ * Add or edit a reservation (#76): pick what it is, then the questions for
+ * that kind. Dates come from a calendar of the trip's days; a stay asks for
+ * check-in and check-out instead of a time or a duration.
+ */
+export function ReservationForm({
+  defaultValues,
+  tripStart,
+  tripEnd,
+  submitLabel,
+  onSubmit,
+  extra,
+  footer,
+}: {
+  defaultValues: ReservationFormValues;
+  tripStart: string;
+  tripEnd: string;
+  submitLabel: string;
+  /** Throw an Error with a user-facing message to show it. */
+  onSubmit: (values: ReservationFormValues) => Promise<void>;
+  /** Shown above the save button, e.g. the files. */
+  extra?: React.ReactNode;
+  /** Shown below the save button, e.g. delete. */
+  footer?: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [values, setValues] = useState(defaultValues);
+  const [errors, setErrors] = useState<ReservationErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(() => !!defaultValues.notes || !!defaultValues.cost);
+  // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
+  const autoTitle = useRef<string | null>(null);
+
+  const category = reservationCategory(values) as ReservationCategory | null;
+  const isStay = category === 'stay';
+  const set = (patch: Partial<ReservationFormValues>) => setValues((v) => ({ ...v, ...patch }));
+  const subtypeLabel = (type: ItemType) => t(`item.types.${type}` as TranslationKey);
+
+  // Pick up the place chosen on the location picker when we come back.
+  useFocusEffect(
+    useCallback(() => {
+      const picked = getPickedLocation();
+      if (!picked) return;
+      setValues((v) => {
+        const fillTitle = picked.name && (!v.title.trim() || v.title === autoTitle.current);
+        if (fillTitle) autoTitle.current = null;
+        return {
+          ...v,
+          latitude: picked.lat,
+          longitude: picked.lng,
+          placeName: picked.name ?? null,
+          placeAddress: picked.address ?? null,
+          title: fillTitle ? picked.name! : v.title,
+        };
+      });
+    }, [])
+  );
+
+  const selectType = (type: ItemType) => {
+    const nextAuto = isOtherSubtype(type) ? null : subtypeLabel(type);
+    const keepTitle = values.title.trim() && values.title !== autoTitle.current;
+    if (!keepTitle) autoTitle.current = nextAuto;
+    const wasStay = isStay;
+    const nowStay = CATEGORIES.stay.subtypes.includes(type);
+    set({
+      type,
+      title: keepTitle ? values.title : (nextAuto ?? ''),
+      // Times mean different things for a stay and the rest.
+      ...(wasStay !== nowStay && values.type ? { startTime: null, endTime: null, endDate: null } : {}),
+    });
+  };
+
+  const openLocationPicker = () => {
+    const has = values.latitude !== null && values.longitude !== null;
+    router.push({
+      pathname: '/trips/location-picker' as RelativePathString,
+      params: has
+        ? {
+            lat: String(values.latitude),
+            lng: String(values.longitude),
+            ...(values.placeName ? { name: values.placeName, address: values.placeAddress ?? '' } : {}),
+          }
+        : {},
+    });
+  };
+
+  const submit = async () => {
+    const found = validateReservation(values);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    setServerError(null);
+    setSaving(true);
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      setServerError(err instanceof Error && err.message ? err.message : t('auth.error'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const dateText = (() => {
+    if (isStay) {
+      if (!values.date || !values.endDate) return t('reservations.pickDate');
+      const nights = daysBetween(values.date, values.endDate);
+      const nightsText =
+        nights === 1 ? t('reservations.oneNight') : t('reservations.nights').replace('{n}', String(nights));
+      return `${formatDayDate(values.date)} → ${formatDayDate(values.endDate)} · ${nightsText}`;
+    }
+    return values.date ? formatDayDate(values.date) : t('reservations.pickDate');
+  })();
+
+  const color = category ? CATEGORIES[category].color : theme.primary;
+  const hasPositiveCost = (parseCost(values.cost) ?? 0) > 0;
+
+  return (
+    <View style={styles.container}>
+      {serverError && (
+        <View style={[styles.errorBox, { backgroundColor: theme.error + '20' }]}>
+          <ThemedText themeColor="error">{serverError}</ThemedText>
+        </View>
+      )}
+
+      {/* What is it */}
+      <ThemedText style={styles.label}>{t('reservations.kindTitle')}</ThemedText>
+      <View style={styles.kinds}>
+        {RESERVATION_ORDER.map((key) => {
+          const selected = category === key;
+          const c = CATEGORIES[key];
+          return (
+            <Pressable
+              key={key}
+              onPress={() => selectType(otherSubtype(key))}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              style={({ pressed }) => [
+                styles.kind,
+                {
+                  backgroundColor: selected ? c.color : theme.backgroundElement,
+                  borderColor: selected ? c.color : theme.border,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <CategoryIconView icon={c.icon} size={22} color={selected ? '#FFFFFF' : c.color} filled={selected} />
+              <ThemedText type="smallBold" style={{ color: selected ? '#FFFFFF' : theme.text }}>
+                {t(`reservations.${key}` as TranslationKey)}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
+      <FieldError message={errors.type} />
+
+      {category && (
+        <>
+          {/* Subtype */}
+          <View style={[styles.subtypes, { backgroundColor: color + '12', borderColor: color + '40' }]}>
+            {SUBTYPES[category].map((type) => {
+              const selected = values.type === type && !isOtherSubtype(type);
+              const other = isOtherSubtype(type);
+              return (
+                <TouchableOpacity
+                  key={type}
+                  onPress={() => selectType(type)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selected ? color : theme.backgroundElement,
+                      borderColor: selected ? color : theme.border,
+                    },
+                  ]}
+                >
+                  {!other && (
+                    <CategoryIconView
+                      icon={iconForType(type)}
+                      size={14}
+                      color={selected ? '#FFFFFF' : color}
+                      filled={selected}
+                    />
+                  )}
+                  <ThemedText style={[styles.chipText, { color: selected ? '#FFFFFF' : theme.text }]}>
+                    {other ? t('item.otherSubtype') : subtypeLabel(type)}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Title */}
+          <ThemedText style={styles.label}>{t('item.title')}</ThemedText>
+          <TextInput
+            value={values.title}
+            onChangeText={(title) => set({ title })}
+            placeholder={t('item.title')}
+            maxLength={120}
+          />
+          <FieldError message={errors.title} />
+
+          {/* Date(s) */}
+          <ThemedText style={[styles.label, styles.section]}>
+            {isStay ? t('reservations.stayDates') : t('reservations.date')}
+          </ThemedText>
+          <Pressable
+            onPress={() => setCalendarOpen(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.dateButton,
+              { backgroundColor: theme.backgroundElement, borderColor: errors.date ? theme.error : theme.border },
+              pressed && styles.pressed,
+            ]}
+          >
+            <IconSymbol name="calendar" size={20} color={color} />
+            <ThemedText
+              style={styles.dateText}
+              themeColor={values.date ? undefined : 'textSecondary'}
+              type={values.date ? 'smallBold' : 'default'}
+            >
+              {dateText}
+            </ThemedText>
+            <IconSymbol name="chevron.down" size={18} color={theme.textSecondary} />
+          </Pressable>
+          <FieldError message={errors.date} />
+
+          {/* Times */}
+          <View style={[styles.row, styles.section]}>
+            <View style={styles.half}>
+              <TimePickerField
+                label={t(TIME_LABELS[category][0])}
+                value={values.startTime}
+                onChange={(startTime) => set({ startTime })}
+              />
+              <FieldError message={errors.startTime} />
+            </View>
+            <View style={styles.half}>
+              <TimePickerField
+                label={t(TIME_LABELS[category][1])}
+                value={values.endTime}
+                onChange={(endTime) => set({ endTime })}
+              />
+            </View>
+          </View>
+
+          {/* Place: hotels, restaurants and venues. Transport gets its stops in #104. */}
+          {category !== 'transport' && (
+            <View style={styles.section}>
+              <ThemedText style={styles.label}>{t('reservations.location')}</ThemedText>
+              <Pressable
+                onPress={openLocationPicker}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.dateButton,
+                  { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <IconSymbol name="mappin" size={20} color={color} />
+                <View style={styles.dateText}>
+                  {values.latitude !== null ? (
+                    <>
+                      <ThemedText type="smallBold" numberOfLines={1}>
+                        {values.placeName ?? `${values.latitude.toFixed(4)}, ${values.longitude!.toFixed(4)}`}
+                      </ThemedText>
+                      {values.placeAddress ? (
+                        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                          {values.placeAddress}
+                        </ThemedText>
+                      ) : null}
+                    </>
+                  ) : (
+                    <ThemedText themeColor="textSecondary">{t('reservations.chooseLocation')}</ThemedText>
+                  )}
+                </View>
+                {values.latitude !== null ? (
+                  <Pressable
+                    onPress={() => set({ latitude: null, longitude: null, placeName: null, placeAddress: null })}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('item.removeLocation')}
+                  >
+                    <IconSymbol name="xmark" size={16} color={theme.textSecondary} />
+                  </Pressable>
+                ) : null}
+              </Pressable>
+            </View>
+          )}
+
+          {/* Kind specific details */}
+          {CATEGORIES[category].fields.some((f) => f.kind === 'text') && (
+            <View style={styles.section}>
+              <ThemedText style={styles.label}>{t('reservations.details')}</ThemedText>
+              <View style={styles.fieldGrid}>
+                {CATEGORIES[category].fields
+                  .filter((f) => f.kind === 'text')
+                  .map((field) => (
+                    <View key={field.key} style={styles.fieldCell}>
+                      <ThemedText style={styles.fieldLabel} themeColor="textSecondary">
+                        {t(`item.fields.${field.key}` as TranslationKey)}
+                      </ThemedText>
+                      <TextInput
+                        value={typeof values.fields[field.key] === 'string' ? (values.fields[field.key] as string) : ''}
+                        onChangeText={(text) => set({ fields: { ...values.fields, [field.key]: text } })}
+                        placeholder={t(`item.fields.${field.key}` as TranslationKey)}
+                        maxLength={80}
+                        autoCapitalize={field.key === 'pnr' ? 'characters' : 'sentences'}
+                      />
+                    </View>
+                  ))}
+              </View>
+            </View>
+          )}
+
+          {/* Price and notes */}
+          <TouchableOpacity
+            style={[styles.moreHeader, { borderTopColor: theme.border }]}
+            onPress={() => setMoreOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: moreOpen }}
+          >
+            <ThemedText style={styles.label}>{t('reservations.more')}</ThemedText>
+            <IconSymbol name={moreOpen ? 'chevron.up' : 'chevron.down'} size={20} color={theme.textSecondary} />
+          </TouchableOpacity>
+          {moreOpen && (
+            <View>
+              <View style={styles.row}>
+                <View style={styles.half}>
+                  <ThemedText style={styles.label}>{t('item.cost')}</ThemedText>
+                  <TextInput
+                    value={values.cost}
+                    onChangeText={(cost) => set({ cost })}
+                    placeholder="0.00"
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+                <View style={styles.half}>
+                  <SelectField
+                    label={t('item.currency')}
+                    value={values.currency}
+                    options={getCurrencyOptions(t)}
+                    onChange={(currency) => set({ currency })}
+                    disabled={!hasPositiveCost}
+                  />
+                </View>
+              </View>
+              <FieldError message={errors.cost} />
+              <ThemedText style={[styles.label, styles.section]}>{t('item.notes')}</ThemedText>
+              <TextInput
+                value={values.notes}
+                onChangeText={(notes) => set({ notes })}
+                placeholder={t('item.notes')}
+                multiline
+                numberOfLines={3}
+                style={styles.textArea}
+              />
+            </View>
+          )}
+
+          {extra}
+        </>
+      )}
+
+      <Button
+        title={saving ? t('common.loading') : submitLabel}
+        onPress={submit}
+        disabled={saving}
+        style={styles.submit}
+      />
+      {footer}
+
+      <CalendarSheet
+        visible={calendarOpen}
+        title={isStay ? t('reservations.stayDates') : t('reservations.pickDate')}
+        hint={isStay ? t('reservations.stayHint') : undefined}
+        mode={isStay ? 'range' : 'single'}
+        minDate={tripStart}
+        maxDate={tripEnd}
+        value={{ start: values.date, end: isStay ? values.endDate : null }}
+        onConfirm={({ start, end }) => {
+          set({ date: start, endDate: isStay ? end : null });
+          setCalendarOpen(false);
+        }}
+        onClose={() => setCalendarOpen(false)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 16,
+  },
+  errorBox: {
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  label: {
+    marginBottom: 8,
+    fontWeight: '600',
+  },
+  section: {
+    marginTop: 16,
+  },
+  kinds: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  kind: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 52,
+    paddingHorizontal: 14,
+    borderRadius: Radii.control,
+    borderWidth: 1,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  subtypes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    padding: 12,
+    marginTop: 12,
+    marginBottom: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radii.control,
+    borderWidth: 1,
+  },
+  dateText: {
+    flex: 1,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  half: {
+    flex: 1,
+  },
+  fieldGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+  },
+  fieldCell: {
+    width: '48.5%',
+  },
+  fieldLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  moreHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  textArea: {
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  submit: {
+    marginTop: 24,
+  },
+});

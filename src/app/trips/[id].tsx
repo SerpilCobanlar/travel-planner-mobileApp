@@ -14,6 +14,8 @@ import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
 import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
+import { ReservationsPanel } from '@/components/trip/ReservationsPanel';
+import { isStay, staysByDay } from '@/lib/reservations';
 import { TripCoverImage } from '@/components/trip/TripCoverImage';
 import { TripTimingBadge } from '@/components/trip/TripTimingBadge';
 import { parseCover } from '@/lib/tripCover';
@@ -120,6 +122,9 @@ export default function TripDetailScreen() {
   }
 
 
+  // "Tonight: X" on each day card; stays aren't counted as plans (#76).
+  const stays = staysByDay(allItems, days);
+
   const renderPlan = () => (
     <FlatList
       data={days}
@@ -127,7 +132,8 @@ export default function TripDetailScreen() {
       renderItem={({ item }) => (
         <TripDayCard
           day={item}
-          items={allItems.filter((i) => i.trip_day_id === item.id)}
+          items={allItems.filter((i) => i.trip_day_id === item.id && !isStay(i))}
+          stays={stays.get(item.id)}
           onPress={() => router.push(`/trips/${id}/days/${item.id}`)}
         />
       )}
@@ -152,13 +158,7 @@ export default function TripDetailScreen() {
       case 'ideas':
         return <ComingSoonPanel icon="lightbulb" title={t('tripTabs.ideasTitle')} text={t('tripTabs.ideasText')} />;
       case 'reservations':
-        return (
-          <ComingSoonPanel
-            icon="ticket"
-            title={t('tripTabs.reservationsTitle')}
-            text={t('tripTabs.reservationsText')}
-          />
-        );
+        return <ReservationsPanel tripId={id} days={days} items={allItems} canEdit={canEdit} />;
       case 'list':
         return <ComingSoonPanel icon="checklist" title={t('tripTabs.listTitle')} text={t('tripTabs.listText')} />;
     }

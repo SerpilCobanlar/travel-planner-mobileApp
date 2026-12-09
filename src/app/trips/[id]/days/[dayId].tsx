@@ -16,6 +16,8 @@ import { formatDayDate } from '@/lib/date';
 import { useAuth } from '@/context/AuthContext';
 import { ReorderablePlanItem } from '@/components/ReorderablePlanItem';
 import { AttachmentList } from '@/components/trip/AttachmentList';
+import { StayLines } from '@/components/trip/StayLines';
+import { isReservation, isStay, staysByDay } from '@/lib/reservations';
 import { useTripAttachments } from '@/lib/queries/attachments';
 import { DayPickerModal } from '@/components/DayPickerModal';
 import {
@@ -103,7 +105,9 @@ export default function DayDetailScreen() {
   // Only a day that belongs to this trip (cross-trip safety)
   const day = days.find((d) => d.id === dayId) ?? null;
   // Already in plan order (timed by time, untimed after their anchor; see planOrder.ts)
-  const items = (itemsQuery.data ?? []).filter((i) => i.trip_day_id === dayId);
+  // Stays aren't in the day's flow; they show as check-in / tonight / check-out lines (#76).
+  const items = (itemsQuery.data ?? []).filter((i) => i.trip_day_id === dayId && !isStay(i));
+  const dayStays = staysByDay(itemsQuery.data ?? [], days).get(dayId);
   const canEdit = roleQuery.data === 'owner' || roleQuery.data === 'editor';
   const loading = tripQuery.isPending || daysQuery.isPending || itemsQuery.isPending;
   const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('item.fetchError') : null;
@@ -221,6 +225,11 @@ export default function DayDetailScreen() {
           </ThemedText>
         </View>
 
+        <StayLines
+          stays={dayStays}
+          onPress={canEdit ? (stay) => router.push(`/trips/${id}/reservations/${stay.id}`) : undefined}
+        />
+
         {day.title && (
           <ThemedText style={styles.dayTitle} type="subtitle">
             {day.title}
@@ -327,7 +336,13 @@ export default function DayDetailScreen() {
               scheduled={schedule.get(item.id)}
               travelMode={travelMode}
               hideDuration={mode !== 'planned'}
-              onEdit={(i) => router.push(`/trips/${id}/days/${dayId}/items/${i.id}/edit`)}
+              onEdit={(i) =>
+                router.push(
+                  isReservation(i)
+                    ? `/trips/${id}/reservations/${i.id}`
+                    : `/trips/${id}/days/${dayId}/items/${i.id}/edit`
+                )
+              }
               onDelete={handleDeleteItem}
               onMove={days.length > 1 ? setMovingItem : undefined}
               onShowMap={(i) => router.push(`/trips/${id}/days/${dayId}/map?focusItemId=${i.id}`)}

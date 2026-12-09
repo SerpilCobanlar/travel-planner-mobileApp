@@ -9,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import TripItemCard from '@/components/TripItemCard';
 import { useTripDays, useTripItems } from '@/lib/queries/trips';
+import { isStay } from '@/lib/reservations';
 import type { DirectionProfile } from '@/lib/mapboxDirections';
 import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
 
@@ -40,7 +41,7 @@ export default function DayMapScreen() {
   const items = useMemo(
     () =>
       (itemsQuery.data ?? []).filter(
-        (i) => i.trip_day_id === dayId && i.latitude !== null && i.longitude !== null
+        (i) => i.trip_day_id === dayId && !isStay(i) && i.latitude !== null && i.longitude !== null
       ),
     [itemsQuery.data, dayId]
   );

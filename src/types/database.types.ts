@@ -195,6 +195,42 @@ export type Database = {
           },
         ]
       }
+      trip_item_secrets: {
+        Row: {
+          fields: Json
+          item_id: string
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          fields?: Json
+          item_id: string
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          fields?: Json
+          item_id?: string
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_item_secrets_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "trip_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_item_secrets_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_items: {
         Row: {
           cost: number | null

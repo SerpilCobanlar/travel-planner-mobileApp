@@ -95,6 +95,8 @@ function RootLayoutNav() {
           <Stack.Screen name="trips/[id]/days/[dayId]/map" />
           <Stack.Screen name="trips/[id]/days/[dayId]/new-item" />
           <Stack.Screen name="trips/[id]/days/[dayId]/items/[itemId]/edit" />
+          <Stack.Screen name="trips/[id]/reservations/new" />
+          <Stack.Screen name="trips/[id]/reservations/[itemId]" />
           <Stack.Screen name="trips/location-picker" />
         </Stack.Protected>
 

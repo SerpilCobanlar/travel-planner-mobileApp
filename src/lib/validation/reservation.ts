@@ -1,0 +1,174 @@
+/**
+ * Reservation form (#76): values, checks and the trip_items row it saves.
+ *
+ * A reservation is saved as a plan of the day it happens on (a stay: its
+ * check-in day) with `details.reservation = true`. Transport, food and
+ * events get a fixed time; a stay keeps its dates and times in
+ * `details.stay` and stays out of the day's time flow.
+ */
+import {
+  categoryForType,
+  isItemType,
+  SECRET_FIELDS,
+  type CategoryKey,
+  type FieldKey,
+  type ItemType,
+} from '@/constants/categories';
+import { combineDayAndTime, formatTime } from '@/lib/date';
+import type { TripDay, TripItem } from '@/lib/queries/trips';
+import { addDays, readStay } from '@/lib/reservations';
+import {
+  cleanFields,
+  parseCost,
+  readFields,
+  readPlace,
+  TIME_REGEX,
+  type ItemFieldValues,
+} from '@/lib/validation/tripItem';
+import type { TranslationKey } from '@/localization';
+import type { Json } from '@/types/database.types';
+
+export type ReservationFormValues = {
+  type: ItemType | null;
+  title: string;
+  /** The day it happens; a stay's check-in date. */
+  date: string | null;
+  /** A stay's check-out date. */
+  endDate: string | null;
+  /** Departure, start, or a stay's check-in time. */
+  startTime: string | null;
+  /** Arrival, end, or a stay's check-out time. */
+  endTime: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  placeName: string | null;
+  placeAddress: string | null;
+  fields: ItemFieldValues;
+  cost: string;
+  currency: string | null;
+  notes: string;
+};
+
+export type ReservationErrors = Partial<Record<'type' | 'title' | 'date' | 'startTime' | 'cost', TranslationKey>>;
+
+export const emptyReservationForm: ReservationFormValues = {
+  type: null,
+  title: '',
+  date: null,
+  endDate: null,
+  startTime: null,
+  endTime: null,
+  latitude: null,
+  longitude: null,
+  placeName: null,
+  placeAddress: null,
+  fields: {},
+  cost: '',
+  currency: null,
+  notes: '',
+};
+
+export function reservationCategory(values: Pick<ReservationFormValues, 'type'>): CategoryKey | null {
+  return values.type ? categoryForType(values.type).key : null;
+}
+
+export function validateReservation(values: ReservationFormValues): ReservationErrors {
+  const errors: ReservationErrors = {};
+  const category = reservationCategory(values);
+  if (!category) errors.type = 'reservations.typeRequired';
+  if (values.title.trim().length < 2) errors.title = 'item.titleTooShort';
+  if (category === 'stay') {
+    if (!values.date || !values.endDate || values.endDate <= values.date)
+      errors.date = 'reservations.stayDatesRequired';
+  } else {
+    if (!values.date) errors.date = 'reservations.dateRequired';
+    if (!values.startTime || !TIME_REGEX.test(values.startTime)) errors.startTime = 'reservations.timeRequired';
+  }
+  const cost = parseCost(values.cost);
+  if (Number.isNaN(cost)) errors.cost = 'item.negativeCost';
+  else if (cost !== null && cost > 0 && !values.currency) errors.cost = 'item.currencyRequired';
+  return errors;
+}
+
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** A saved reservation → form values. */
+export function rowToReservationForm(
+  item: TripItem,
+  day: TripDay,
+  secrets: ItemFieldValues = {}
+): ReservationFormValues {
+  const place = readPlace(item.details);
+  const stay = readStay(item.details);
+  const isStay = categoryForType(item.type).key === 'stay';
+  return {
+    type: isItemType(item.type) ? item.type : null,
+    title: item.title,
+    date: day.day_date,
+    endDate: isStay ? stay.checkOutDate : null,
+    startTime: isStay ? stay.checkInTime : formatTime(item.start_at) || null,
+    endTime: isStay ? stay.checkOutTime : formatTime(item.end_at) || null,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    placeName: place?.name ?? null,
+    placeAddress: place?.address ?? null,
+    fields: { ...readFields(item.details), ...secrets },
+    cost: item.cost !== null ? String(item.cost) : '',
+    currency: item.currency,
+    notes: item.notes ?? '',
+  };
+}
+
+/**
+ * Valid form values → the plan's columns and the members-only fields.
+ * `previousDetails` (on edit) keeps details keys this form doesn't manage.
+ */
+export function toReservationRow(values: ReservationFormValues, days: TripDay[], previousDetails: unknown = {}) {
+  const type = values.type!;
+  const date = values.date!;
+  const day = days.find((d) => d.day_date === date);
+  if (!day) throw new Error('ReservationDayNotFound');
+
+  const isStay = categoryForType(type).key === 'stay';
+  const all = cleanFields(type, values.fields);
+  const publicFields = Object.fromEntries(Object.entries(all).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey)));
+  const secretFields = Object.fromEntries(
+    Object.entries(all).filter(([key]) => SECRET_FIELDS.has(key as FieldKey))
+  ) as ItemFieldValues;
+
+  const { place: _p, fields: _f, reservation: _r, stay: _s, ...other } = asObject(previousDetails);
+  const details: Record<string, unknown> = { ...other, reservation: true };
+  if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
+  if (Object.keys(publicFields).length > 0) details.fields = publicFields;
+  if (isStay) {
+    details.stay = { checkOutDate: values.endDate, checkInTime: values.startTime, checkOutTime: values.endTime };
+  }
+
+  // An arrival before the departure time is the next day (overnight flight).
+  let endAt: string | null = null;
+  if (!isStay && values.endTime) {
+    const endDay = values.startTime && values.endTime < values.startTime ? addDays(date, 1) : date;
+    endAt = combineDayAndTime(endDay, values.endTime);
+  }
+
+  const cost = parseCost(values.cost);
+  return {
+    dayId: day.id,
+    columns: {
+      type,
+      title: values.title.trim(),
+      notes: values.notes.trim() || null,
+      cost,
+      currency: cost !== null && cost > 0 ? values.currency : null,
+      start_at: isStay || !values.startTime ? null : combineDayAndTime(date, values.startTime),
+      end_at: endAt,
+      duration_minutes: null,
+      latitude: values.latitude,
+      longitude: values.longitude,
+      details: details as Json,
+    },
+    secretFields,
+  };
+}

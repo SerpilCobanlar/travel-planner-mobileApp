@@ -50,6 +50,12 @@ const TABLES: { table: string; cachedIds: (client: QueryClient, tripId: string) 
     cachedIds: (client, tripId) =>
       (client.getQueryData<{ id: string }[]>(['trip', tripId, 'attachments']) ?? []).map((a) => a.id),
   },
+  {
+    // #76: members-only plan fields. Their key is item_id, so a DELETE (old.id
+    // is missing) never matches; deleting the plan itself is what refetches.
+    table: 'trip_item_secrets',
+    cachedIds: () => [],
+  },
 ];
 
 let pauseCount = 0;

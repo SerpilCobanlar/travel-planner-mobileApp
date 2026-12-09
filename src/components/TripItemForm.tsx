@@ -15,9 +15,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import {
   CATEGORIES,
-  CATEGORY_ORDER,
+  PLAN_CATEGORY_ORDER,
   categoryForType,
   FIXED_TIME_SUBTYPES,
+  RESERVATION_CATEGORIES,
+  RESERVATION_SUBTYPES,
   iconForType,
   isOtherSubtype,
   otherSubtype,
@@ -87,6 +89,8 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
   const autoTitle = useRef<string | null>(null);
   // Once the user picks duration/fixed time themselves, subtypes stop changing it.
   const timeModeTouched = useRef(isEdit);
+  // Same for the reservation switch (#76); opened from the Reservations tab it starts on.
+  const reservationTouched = useRef(isEdit || defaultValues.reservation);
 
   const {
     control,
@@ -99,14 +103,28 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
     defaultValues,
   });
 
-  const [type, cost, fixedTime, durationMinutes, latitude, longitude, placeName, placeAddress] = useWatch({
+  const [type, cost, fixedTime, durationMinutes, latitude, longitude, placeName, placeAddress, reservation] = useWatch({
     control,
-    name: ['type', 'cost', 'fixedTime', 'durationMinutes', 'latitude', 'longitude', 'placeName', 'placeAddress'],
+    name: [
+      'type',
+      'cost',
+      'fixedTime',
+      'durationMinutes',
+      'latitude',
+      'longitude',
+      'placeName',
+      'placeAddress',
+      'reservation',
+    ],
   });
   const category = categoryForType(type);
   const parsedCost = parseCost(cost);
   const hasPositiveCost = parsedCost !== null && parsedCost > 0;
   const hasLocation = latitude !== null && longitude !== null;
+  // Transport, stay and event plans can be reservations (#76). Their details
+  // then get their own open section instead of waiting under "Details".
+  const canReserve = categoryPicked && RESERVATION_CATEGORIES.has(category.key);
+  const fieldsInline = canReserve && reservation;
 
   // Pick up the location chosen on the location picker screen when we come back.
   useFocusEffect(
@@ -140,6 +158,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
     }
 
     if (!timeModeTouched.current) setValue('fixedTime', FIXED_TIME_SUBTYPES.has(subtype));
+    if (!reservationTouched.current) setValue('reservation', RESERVATION_SUBTYPES.has(subtype));
   };
 
   const pickSubtype = (subtype: ItemType) => {
@@ -272,7 +291,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
       {/* Category */}
       <ThemedText style={styles.label}>{t('item.category')}</ThemedText>
       <View style={styles.chipsWrap}>
-        {CATEGORY_ORDER.map((key) => {
+        {PLAN_CATEGORY_ORDER.map((key) => {
           const item = CATEGORIES[key];
           const selected = categoryPicked && key === category.key;
           return (
@@ -329,6 +348,34 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
               );
             })}
           </View>
+        </View>
+      )}
+
+      {/* Reservation (#76) */}
+      {canReserve && (
+        <View style={[styles.reservationRow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <IconSymbol name="ticket" size={20} color={category.color} />
+          <View style={styles.reservationText}>
+            <ThemedText type="smallBold">{t('item.reservation')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('item.reservationHint')}
+            </ThemedText>
+          </View>
+          <Controller
+            control={control}
+            name="reservation"
+            render={({ field }) => (
+              <Switch
+                value={field.value}
+                onValueChange={(value) => {
+                  reservationTouched.current = true;
+                  field.onChange(value);
+                }}
+                trackColor={{ true: category.color, false: theme.border }}
+                thumbColor={theme.surface}
+              />
+            )}
+          />
         </View>
       )}
 
@@ -473,6 +520,14 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
         )}
       </View>
 
+      {/* Reservation details, open while the plan is a reservation (#76) */}
+      {fieldsInline && category.fields.length > 0 && (
+        <View style={styles.section}>
+          <ThemedText style={styles.label}>{t('item.reservationDetails')}</ThemedText>
+          {category.fields.map(renderField)}
+        </View>
+      )}
+
       {/* Details */}
       <TouchableOpacity
         style={[styles.detailsHeader, { borderTopColor: theme.border }]}
@@ -491,7 +546,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra }: Tr
 
       {detailsOpen && (
         <View style={styles.details}>
-          {category.fields.map(renderField)}
+          {!fieldsInline && category.fields.map(renderField)}
 
           <View style={styles.row}>
             <View style={styles.halfCol}>
@@ -595,6 +650,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginBottom: 16,
+  },
+  reservationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    marginBottom: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  reservationText: {
+    flex: 1,
   },
   subtypePanel: {
     marginTop: -4,
