@@ -14,6 +14,7 @@ import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
 import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
+import { IdeasPanel } from '@/components/trip/IdeasPanel';
 import { TripCoverImage } from '@/components/trip/TripCoverImage';
 import { TripTimingBadge } from '@/components/trip/TripTimingBadge';
 import { parseCover } from '@/lib/tripCover';
@@ -150,7 +151,15 @@ export default function TripDetailScreen() {
       case 'map':
         return <ComingSoonPanel icon="map" title={t('tripTabs.mapTitle')} text={t('tripTabs.mapText')} />;
       case 'ideas':
-        return <ComingSoonPanel icon="lightbulb" title={t('tripTabs.ideasTitle')} text={t('tripTabs.ideasText')} />;
+        return (
+          <IdeasPanel
+            tripId={id}
+            ideas={allItems.filter((i) => i.trip_day_id === null)}
+            days={days}
+            canEdit={canEdit}
+            userId={user?.id}
+          />
+        );
       case 'reservations':
         return (
           <ComingSoonPanel
