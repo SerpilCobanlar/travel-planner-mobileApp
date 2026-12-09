@@ -33,6 +33,7 @@ import {
   type TripDaySettings,
 } from '@/lib/queries/trips';
 import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
+import { useMovePlanToIdeas } from '@/lib/queries/ideas';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
 import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
@@ -201,6 +202,18 @@ export default function DayDetailScreen() {
     );
   };
 
+  // Back to the idea pool (#73): the plan keeps everything but its fixed time.
+  const moveToIdeas = useMovePlanToIdeas(id);
+  const handleMoveToIdeas = () => {
+    const item = movingItem;
+    setMovingItem(null);
+    if (!item) return;
+    moveToIdeas.move(item, {
+      onError: (err) => showWriteError(err, 'item.moveError', 'MOVE_PLAN_TO_IDEAS_ERROR'),
+    });
+    showToast({ title: t('ideas.movedTitle'), description: t('ideas.movedText'), icon: 'lightbulb' });
+  };
+
   const renderHeader = () => {
     if (!trip || !day) return null;
 
@@ -329,7 +342,8 @@ export default function DayDetailScreen() {
               hideDuration={mode !== 'planned'}
               onEdit={(i) => router.push(`/trips/${id}/days/${dayId}/items/${i.id}/edit`)}
               onDelete={handleDeleteItem}
-              onMove={days.length > 1 ? setMovingItem : undefined}
+              // Always offered: besides other days, a plan can go back to the ideas (#73).
+              onMove={setMovingItem}
               onShowMap={(i) => router.push(`/trips/${id}/days/${dayId}/map?focusItemId=${i.id}`)}
               attachments={
                 <AttachmentList
@@ -357,6 +371,11 @@ export default function DayDetailScreen() {
           disabledDayId={dayId}
           onSelect={handleMoveToDay}
           onClose={() => setMovingItem(null)}
+          extraOption={{
+            label: t('ideas.moveToIdeas'),
+            hint: movingItem?.start_at ? t('ideas.moveToIdeasFixedHint') : undefined,
+            onPress: handleMoveToIdeas,
+          }}
         />
         
         {canEdit && items.length > 0 && (

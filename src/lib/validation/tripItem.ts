@@ -51,6 +51,8 @@ export const tripItemFormSchema = z
     placeAddress: z.string().nullable(),
     // Fields the user never touched are undefined.
     fields: z.record(z.string(), z.union([z.string(), z.boolean()]).optional()),
+    // Only for ideas (#73): only the author can see the idea.
+    isPrivate: z.boolean(),
   })
   .superRefine((v, ctx) => {
     const cost = parseCost(v.cost);
@@ -96,6 +98,7 @@ export const emptyTripItemForm: TripItemFormValues = {
   placeName: null,
   placeAddress: null,
   fields: {},
+  isPrivate: false,
 };
 
 interface TripItemRowLike {
@@ -110,6 +113,7 @@ interface TripItemRowLike {
   latitude: number | null;
   longitude: number | null;
   details: unknown;
+  is_private: boolean;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -149,6 +153,7 @@ export function tripItemRowToForm(row: TripItemRowLike): TripItemFormValues {
     placeName: readPlace(row.details)?.name ?? null,
     placeAddress: readPlace(row.details)?.address ?? null,
     fields: readFields(row.details),
+    isPrivate: row.is_private,
   };
 }
 
@@ -168,9 +173,11 @@ function cleanFields(type: ItemType, fields: Record<string, string | boolean | u
  * Validated form values + the day's date → `trip_items` columns.
  * `previousDetails` (on edit) keeps details keys this form doesn't manage.
  */
-export function toTripItemColumns(values: TripItemFormOutput, dayDate: string, previousDetails: unknown = {}) {
+export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | null, previousDetails: unknown = {}) {
+  // An idea (#73) has no day, so no fixed time; only ideas can be private.
+  const isIdea = dayDate === null;
   const cost = parseCost(values.cost);
-  const fixed = values.fixedTime && values.startTime !== null;
+  const fixed = !isIdea && values.fixedTime && values.startTime !== null;
   const fields = cleanFields(values.type, values.fields);
 
   const { place: _place, fields: _fields, ...otherDetails } = asObject(previousDetails);
@@ -185,12 +192,13 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string, p
     cost,
     // A currency only makes sense with a positive amount
     currency: cost !== null && cost > 0 ? values.currency : null,
-    start_at: fixed ? combineDayAndTime(dayDate, values.startTime!) : null,
-    end_at: fixed && values.endTime ? combineDayAndTime(dayDate, values.endTime) : null,
+    start_at: fixed ? combineDayAndTime(dayDate!, values.startTime!) : null,
+    end_at: fixed && values.endTime ? combineDayAndTime(dayDate!, values.endTime) : null,
     duration_minutes: fixed ? null : values.durationMinutes,
     latitude: values.latitude,
     longitude: values.longitude,
     details: details as Json,
+    is_private: isIdea && values.isPrivate,
   };
 }
 

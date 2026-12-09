@@ -40,6 +40,7 @@ const MAPPING = {
   'location.fill': 'locate',
   'mappin': 'location',
   'plus': 'add',
+  'lock': 'lock-closed',
   'magnifyingglass': 'search',
   'line.3.horizontal': 'reorder-three',
   'calendar.day.timeline.left': 'calendar-clear',
