@@ -4,7 +4,13 @@ import { Screen } from '@/components/ui/Screen';
 import { TripItemForm } from '@/components/TripItemForm';
 import { useTranslation } from '@/localization';
 import { supabase } from '@/lib/supabaseClient';
-import { emptyTripItemForm, toTripItemColumns, TripItemFormOutput } from '@/lib/validation/tripItem';
+import {
+  emptyTripItemForm,
+  toItemSecretFields,
+  toTripItemColumns,
+  TripItemFormOutput,
+} from '@/lib/validation/tripItem';
+import { saveItemSecrets } from '@/lib/queries/itemSecrets';
 import { useInvalidateTrip } from '@/lib/queries/trips';
 import { AttachmentSection, attachmentErrorKey, PendingAttachmentList } from '@/components/trip/AttachmentList';
 import { showDialog } from '@/components/ui/Dialog';
@@ -30,6 +36,7 @@ export default function AddTripItemScreen() {
     if (dayError || !day) {
       throw new Error(t('common.invalidTripDay'));
     }
+
 
     // New plans go to the end of the day
     const { data: last, error: lastError } = await supabase
@@ -58,6 +65,18 @@ export default function AddTripItemScreen() {
     if (insertError || !created) {
       console.error('CREATE_TRIP_ITEM_ERROR', insertError);
       throw new Error(t('item.createError'));
+    }
+
+    // Booking codes and the like go to the members-only table (#76).
+    const secrets = toItemSecretFields(values);
+    if (Object.keys(secrets).length > 0) {
+      try {
+        await saveItemSecrets(id, created.id, secrets);
+      } catch (err) {
+        // The plan is saved; the details can be added again from edit.
+        console.error('SAVE_ITEM_SECRETS_ERROR', err);
+        showDialog(t('auth.error'), t('item.secretsSaveError'));
+      }
     }
 
     // The plan is saved; a file that fails is reported but doesn't undo it.

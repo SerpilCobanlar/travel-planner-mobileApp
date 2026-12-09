@@ -7,12 +7,21 @@
  */
 import { z } from 'zod';
 import { combineDayAndTime, formatTime } from '@/lib/date';
-import { CATEGORIES, categoryForType, ITEM_TYPES, isItemType, type FieldKey, type ItemType } from '@/constants/categories';
+import {
+  CATEGORIES,
+  categoryForType,
+  ITEM_TYPES,
+  isItemType,
+  RESERVATION_CATEGORIES,
+  SECRET_FIELDS,
+  type FieldKey,
+  type ItemType,
+} from '@/constants/categories';
 import type { Json } from '@/types/database.types';
 
 export { ITEM_TYPES, type ItemType };
 
-const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FIELD_MAX_LENGTH = 80;
 
 /** Duration chips in minutes ("half day" 4 h, "full day" 8 h). */
@@ -51,6 +60,8 @@ export const tripItemFormSchema = z
     placeAddress: z.string().nullable(),
     // Fields the user never touched are undefined.
     fields: z.record(z.string(), z.union([z.string(), z.boolean()]).optional()),
+    // #76: also listed in the Reservations tab; only for transport, stay and event.
+    reservation: z.boolean(),
     // Only for ideas (#73): only the author can see the idea.
     isPrivate: z.boolean(),
   })
@@ -98,6 +109,7 @@ export const emptyTripItemForm: TripItemFormValues = {
   placeName: null,
   placeAddress: null,
   fields: {},
+  reservation: false,
   isPrivate: false,
 };
 
@@ -135,8 +147,11 @@ export function readFields(details: unknown): ItemFieldValues {
   ) as ItemFieldValues;
 }
 
-/** Database row → form values (for the edit screen). */
-export function tripItemRowToForm(row: TripItemRowLike): TripItemFormValues {
+/**
+ * Database row → form values (for the edit screen). `secretFields` are the
+ * plan's fields from trip_item_secrets (#76).
+ */
+export function tripItemRowToForm(row: TripItemRowLike, secretFields: ItemFieldValues = {}): TripItemFormValues {
   return {
     type: isItemType(row.type) ? row.type : 'place',
     title: row.title,
@@ -152,13 +167,14 @@ export function tripItemRowToForm(row: TripItemRowLike): TripItemFormValues {
     longitude: row.longitude,
     placeName: readPlace(row.details)?.name ?? null,
     placeAddress: readPlace(row.details)?.address ?? null,
-    fields: readFields(row.details),
+    fields: { ...readFields(row.details), ...secretFields },
+    reservation: asObject(row.details).reservation === true,
     isPrivate: row.is_private,
   };
 }
 
 /** Only the current category's fields, without empty ones. */
-function cleanFields(type: ItemType, fields: Record<string, string | boolean | undefined>): ItemFieldValues {
+export function cleanFields(type: ItemType, fields: Record<string, string | boolean | undefined>): ItemFieldValues {
   const result: ItemFieldValues = {};
   for (const { key, kind } of CATEGORIES[categoryForType(type).key].fields) {
     const value = fields[key];
@@ -178,12 +194,17 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | 
   const isIdea = dayDate === null;
   const cost = parseCost(values.cost);
   const fixed = !isIdea && values.fixedTime && values.startTime !== null;
-  const fields = cleanFields(values.type, values.fields);
+  // Secret fields are saved separately (toItemSecretFields).
+  const fields = Object.fromEntries(
+    Object.entries(cleanFields(values.type, values.fields)).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey))
+  );
 
-  const { place: _place, fields: _fields, ...otherDetails } = asObject(previousDetails);
+  const { place: _place, fields: _fields, reservation: _reservation, ...otherDetails } = asObject(previousDetails);
   const details: Record<string, unknown> = { ...otherDetails };
   if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(fields).length > 0) details.fields = fields;
+  // Ideas aren't in the Reservations tab; one becomes a reservation once it's in a day.
+  if (!isIdea && values.reservation && RESERVATION_CATEGORIES.has(categoryForType(values.type).key)) details.reservation = true;
 
   return {
     type: values.type,
@@ -211,4 +232,11 @@ export function formatDuration(
   const m = minutes % 60;
   const key = h === 0 ? 'item.durationM' : m === 0 ? 'item.durationH' : 'item.durationHM';
   return t(key).replace('{h}', String(h)).replace('{m}', String(m));
+}
+
+/** The fields that go to trip_item_secrets (#76), without empty ones. */
+export function toItemSecretFields(values: TripItemFormOutput): ItemFieldValues {
+  return Object.fromEntries(
+    Object.entries(cleanFields(values.type, values.fields)).filter(([key]) => SECRET_FIELDS.has(key as FieldKey))
+  ) as ItemFieldValues;
 }

@@ -6,6 +6,8 @@ import type { Database } from '@/types/database.types';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayDate, formatTime } from '@/lib/date';
+import { StayLines } from '@/components/trip/StayLines';
+import type { DayStays } from '@/lib/reservations';
 
 type TripDay = Database['public']['Tables']['trip_days']['Row'];
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
@@ -14,9 +16,11 @@ interface TripDayCardProps {
   day: TripDay;
   items?: TripItem[];
   onPress?: () => void;
+  /** Stays on this day; the card shows "Tonight: X" (#76). */
+  stays?: DayStays;
 }
 
-export default function TripDayCard({ day, items = [], onPress }: TripDayCardProps) {
+export default function TripDayCard({ day, items = [], onPress, stays }: TripDayCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -39,6 +43,8 @@ export default function TripDayCard({ day, items = [], onPress }: TripDayCardPro
           </ThemedText>
         </View>
       ) : null}
+
+      <StayLines stays={stays} compact />
 
       {day.title && (
         <ThemedText style={styles.dayTitle} type="default">

@@ -11,7 +11,8 @@ import { supabase } from '@/lib/supabaseClient';
 import { useInvalidateTrip, useTripItems } from '@/lib/queries/trips';
 import { AttachmentList, AttachmentSection } from '@/components/trip/AttachmentList';
 import { useTripAttachments } from '@/lib/queries/attachments';
-import { toTripItemColumns, tripItemRowToForm, TripItemFormOutput } from '@/lib/validation/tripItem';
+import { toItemSecretFields, toTripItemColumns, tripItemRowToForm, TripItemFormOutput } from '@/lib/validation/tripItem';
+import { saveItemSecrets, useTripItemSecrets } from '@/lib/queries/itemSecrets';
 
 export default function EditIdeaScreen() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
@@ -26,8 +27,15 @@ export default function EditIdeaScreen() {
   const attachmentsQuery = useTripAttachments(id);
   const attachments = (attachmentsQuery.data ?? []).filter((a) => a.item_id === itemId);
 
+  // Members-only fields (#76), merged into the form.
+  const secretsQuery = useTripItemSecrets(id);
+  const secretsReady = !secretsQuery.isPending;
+
   // Form defaults are taken once; later cache refreshes don't reset what the user typed.
-  const initialValues = useMemo(() => (item ? tripItemRowToForm(item) : null), [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const initialValues = useMemo(
+    () => (item && secretsReady ? tripItemRowToForm(item, secretsQuery.data?.get(item.id)) : null),
+    [item?.id, secretsReady] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const loadError = !itemsQuery.isPending && !item ? t('item.fetchError') : null;
 
   const handleUpdate = async (values: TripItemFormOutput) => {
@@ -49,6 +57,13 @@ export default function EditIdeaScreen() {
     // RLS-blocked updates don't error; they just affect 0 rows.
     if (!updatedRows || updatedRows.length === 0) {
       throw new Error(t('common.noPermission'));
+    }
+
+    try {
+      await saveItemSecrets(id, itemId, toItemSecretFields(values));
+    } catch (err) {
+      console.error('SAVE_ITEM_SECRETS_ERROR', err);
+      throw new Error(t('item.secretsSaveError'));
     }
 
     await invalidateTrip(id);

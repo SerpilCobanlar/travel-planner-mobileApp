@@ -10,7 +10,13 @@ import { supabase } from '@/lib/supabaseClient';
 import { useInvalidateTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
 import { AttachmentList, AttachmentSection } from '@/components/trip/AttachmentList';
 import { useTripAttachments } from '@/lib/queries/attachments';
-import { toTripItemColumns, tripItemRowToForm, TripItemFormOutput } from '@/lib/validation/tripItem';
+import {
+  toItemSecretFields,
+  toTripItemColumns,
+  tripItemRowToForm,
+  TripItemFormOutput,
+} from '@/lib/validation/tripItem';
+import { saveItemSecrets, useTripItemSecrets } from '@/lib/queries/itemSecrets';
 
 export default function EditTripItemScreen() {
   const { id, dayId, itemId } = useLocalSearchParams<{ id: string; dayId: string; itemId: string }>();
@@ -27,13 +33,21 @@ export default function EditTripItemScreen() {
   const attachmentsQuery = useTripAttachments(id);
   const attachments = (attachmentsQuery.data ?? []).filter((a) => a.item_id === itemId);
 
+  // Booking codes etc. live in a members-only table (#76); the form waits for them.
+  const secretsQuery = useTripItemSecrets(id);
+  const secretsReady = !secretsQuery.isPending;
+
   // Form defaults are taken once; later cache refreshes don't reset what the user typed.
-  const initialValues = useMemo(() => (item ? tripItemRowToForm(item) : null), [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const loading = itemsQuery.isPending || daysQuery.isPending;
+  const initialValues = useMemo(
+    () => (item && secretsReady ? tripItemRowToForm(item, secretsQuery.data?.get(item.id)) : null),
+    [item?.id, secretsReady] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const loading = itemsQuery.isPending || daysQuery.isPending || secretsQuery.isPending;
   const loadError = !loading && (!item || !day) ? t('item.fetchError') : null;
 
   const handleUpdate = async (values: TripItemFormOutput) => {
     if (!day || !item) return;
+
 
     const { data: updatedRows, error: updateError } = await supabase
       .from('trip_items')
@@ -51,6 +65,13 @@ export default function EditTripItemScreen() {
     // RLS-blocked updates don't error; they just affect 0 rows.
     if (!updatedRows || updatedRows.length === 0) {
       throw new Error(t('common.noPermission'));
+    }
+
+    try {
+      await saveItemSecrets(id, itemId, toItemSecretFields(values));
+    } catch (err) {
+      console.error('SAVE_ITEM_SECRETS_ERROR', err);
+      throw new Error(t('item.secretsSaveError'));
     }
 
     await invalidateTrip(id);
