@@ -15,6 +15,7 @@ import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
 import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
 import { IdeasPanel } from '@/components/trip/IdeasPanel';
+import { TripMapPanel } from '@/components/trip/TripMapPanel';
 import { TripCoverImage } from '@/components/trip/TripCoverImage';
 import { TripTimingBadge } from '@/components/trip/TripTimingBadge';
 import { parseCover } from '@/lib/tripCover';
@@ -149,7 +150,7 @@ export default function TripDetailScreen() {
       case 'plan':
         return renderPlan();
       case 'map':
-        return <ComingSoonPanel icon="map" title={t('tripTabs.mapTitle')} text={t('tripTabs.mapText')} />;
+        return <TripMapPanel tripId={id} items={allItems} days={days} canEdit={canEdit} />;
       case 'ideas':
         return (
           <IdeasPanel
