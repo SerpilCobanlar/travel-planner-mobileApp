@@ -8,7 +8,8 @@ import { Screen } from '@/components/ui/Screen';
 import { useTheme } from '@/hooks/use-theme';
 import { uploadAttachment, type LocalFile } from '@/lib/attachments';
 import { ReservationSaveError, saveReservation } from '@/lib/queries/reservations';
-import { useInvalidateTrip, useTrip, useTripDays } from '@/lib/queries/trips';
+import { useInvalidateTrip, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
+import { overlappingStays } from '@/lib/reservations';
 import { emptyReservationForm, type ReservationFormValues } from '@/lib/validation/reservation';
 import { useTranslation } from '@/localization';
 
@@ -21,6 +22,7 @@ export default function NewReservationScreen() {
   const invalidateTrip = useInvalidateTrip();
   const tripQuery = useTrip(id);
   const daysQuery = useTripDays(id);
+  const itemsQuery = useTripItems(id);
   const [files, setFiles] = useState<LocalFile[]>([]);
 
   const trip = tripQuery.data;
@@ -61,6 +63,9 @@ export default function NewReservationScreen() {
           tripEnd={trip.end_date}
           submitLabel={t('reservations.save')}
           onSubmit={handleCreate}
+          findStayOverlaps={(checkIn, checkOut) =>
+            overlappingStays(itemsQuery.data ?? [], days, checkIn, checkOut).map((s) => s.title)
+          }
           extra={
             <AttachmentSection>
               <PendingAttachmentList files={files} onChange={setFiles} />

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/Button';
 import { CalendarSheet } from '@/components/ui/CalendarSheet';
+import { showDialog } from '@/components/ui/Dialog';
 import { FieldError } from '@/components/ui/FieldError';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import { SelectField } from '@/components/ui/SelectField';
@@ -52,6 +53,7 @@ export function ReservationForm({
   tripEnd,
   submitLabel,
   onSubmit,
+  findStayOverlaps,
   extra,
   footer,
 }: {
@@ -61,6 +63,8 @@ export function ReservationForm({
   submitLabel: string;
   /** Throw an Error with a user-facing message to show it. */
   onSubmit: (values: ReservationFormValues) => Promise<void>;
+  /** Titles of other stays sharing a night with these dates; saving them asks first. */
+  findStayOverlaps?: (checkIn: string, checkOut: string) => string[];
   /** Shown above the save button, e.g. the files. */
   extra?: React.ReactNode;
   /** Shown below the save button, e.g. delete. */
@@ -135,6 +139,24 @@ export function ReservationForm({
     const found = validateReservation(values);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
+
+    // Two stays on the same nights can be on purpose (a backup booking, a split
+    // group), so this asks instead of blocking.
+    const overlaps = isStay && values.date && values.endDate ? findStayOverlaps?.(values.date, values.endDate) : [];
+    if (overlaps?.length) {
+      const proceed = await new Promise<boolean>((resolve) =>
+        showDialog(
+          t('reservations.stayOverlapTitle'),
+          t('reservations.stayOverlap').replace('{names}', overlaps.join(', ')),
+          [
+            { text: t('trip.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('reservations.saveAnyway'), onPress: () => resolve(true) },
+          ]
+        )
+      );
+      if (!proceed) return;
+    }
+
     setServerError(null);
     setSaving(true);
     try {

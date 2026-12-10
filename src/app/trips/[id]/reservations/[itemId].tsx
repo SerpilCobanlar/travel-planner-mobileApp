@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useTripAttachments } from '@/lib/queries/attachments';
 import { useTripItemSecrets } from '@/lib/queries/itemSecrets';
 import { ReservationSaveError, saveReservation } from '@/lib/queries/reservations';
+import { overlappingStays } from '@/lib/reservations';
 import { useDeleteTripItem, useInvalidateTrip, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
 import { rowToReservationForm, type ReservationFormValues } from '@/lib/validation/reservation';
 import { useTranslation } from '@/localization';
@@ -85,6 +86,9 @@ export default function EditReservationScreen() {
           tripEnd={trip.end_date}
           submitLabel={t('item.saveChanges')}
           onSubmit={handleUpdate}
+          findStayOverlaps={(checkIn, checkOut) =>
+            overlappingStays(itemsQuery.data ?? [], days, checkIn, checkOut, itemId).map((s) => s.title)
+          }
           extra={
             <AttachmentSection>
               <AttachmentList
