@@ -36,6 +36,8 @@ import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
 import { useMovePlanToIdeas } from '@/lib/queries/ideas';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
 import { useDaySchedule } from '@/lib/queries/daySchedule';
+import { useTripWeather } from '@/lib/queries/weather';
+import { WeatherCard } from '@/components/trip/Weather';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
 import { orderByDistance } from '@/lib/schedule';
 import { DayModeControls } from '@/components/trip/DayModeControls';
@@ -117,6 +119,7 @@ export default function DayDetailScreen() {
   const updateDay = useUpdateTripDay(id);
   // Transport plans with a route split the day at their trip leg (#104).
   const { mode, travelMode, routePlan, dayRoute, schedule } = useDaySchedule(day, items);
+  const dayWeather = useTripWeather(trip, days, itemsQuery.data ?? []).get(dayId);
   let routeNote: string | null = null;
   if (dayRoute.tooMany) routeNote = t('day.routeTooManyStops');
   else if (dayRoute.canRoute && dayRoute.isError) routeNote = t('day.routeError');
@@ -227,6 +230,8 @@ export default function DayDetailScreen() {
             {formatDayDate(day.day_date)}
           </ThemedText>
         </View>
+
+        {dayWeather ? <WeatherCard weather={dayWeather} date={day.day_date} style={styles.weather} /> : null}
 
         <StayLines
           stays={dayStays}
@@ -397,6 +402,9 @@ export default function DayDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  weather: {
+    marginBottom: 12,
+  },
   center: {
     flex: 1,
     justifyContent: 'center',

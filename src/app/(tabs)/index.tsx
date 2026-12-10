@@ -132,7 +132,7 @@ export default function HomeScreen() {
     },
     {
       key: 'focus',
-      icon: focusTiming?.kind === 'ongoing' ? 'sun.max.fill' : 'calendar',
+      icon: focusTiming?.kind === 'ongoing' ? 'calendar.today' : 'calendar',
       color: theme.secondary,
       title: focusTiming?.kind === 'ongoing' ? t('home.today') : t('home.nextTrip'),
       caption: focusTiming ? tripTimingLabel(focusTiming, t) : t('home.noNextTrip'),

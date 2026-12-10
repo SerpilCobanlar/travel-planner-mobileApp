@@ -25,6 +25,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDayDate, tripTiming } from '@/lib/date';
 import type { GoogleTravelMode } from '@/lib/googleMaps';
 import { useDaySchedule } from '@/lib/queries/daySchedule';
+import { useTripWeather } from '@/lib/queries/weather';
+import { WeatherCard } from '@/components/trip/Weather';
 import { useAddIdeaToDay } from '@/lib/queries/ideas';
 import { useMyTripRole, useTrip, useTripDays, useTripItems, type TripItem } from '@/lib/queries/trips';
 import { isStay, staysByDay } from '@/lib/reservations';
@@ -111,6 +113,7 @@ export default function TodayScreen() {
   const items = day ? allItems.filter((i) => i.trip_day_id === day.id && !isStay(i)) : [];
   const ideas = allItems.filter((i) => i.trip_day_id === null);
   const { mode, travelMode, schedule } = useDaySchedule(day, items);
+  const todayWeather = useTripWeather(trip, days, allItems).get(day?.id ?? '');
   const stays = day ? staysByDay(allItems, days).get(day.id) : undefined;
   const canEdit = roleQuery.data === 'owner' || roleQuery.data === 'editor';
   const loading = tripQuery.isPending || daysQuery.isPending || itemsQuery.isPending;
@@ -194,6 +197,8 @@ export default function TodayScreen() {
         <ThemedText themeColor="textSecondary">{t('today.notTripDay')}</ThemedText>
       ) : (
         <>
+          {todayWeather ? <WeatherCard weather={todayWeather} date={day.day_date} style={styles.section} /> : null}
+
           {stays ? (
             <View style={styles.section}>
               <StayLines stays={stays} />
