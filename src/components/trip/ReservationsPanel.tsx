@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { AttachmentList } from '@/components/trip/AttachmentList';
+import { showDialog } from '@/components/ui/Dialog';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import { categoryForType, COPYABLE_FIELDS, iconForType } from '@/constants/categories';
 import { elevation, Radii } from '@/constants/theme';
@@ -10,7 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDayDate, formatTimeRange } from '@/lib/date';
 import { useTripAttachments } from '@/lib/queries/attachments';
 import { useTripItemSecrets } from '@/lib/queries/itemSecrets';
-import type { TripDay, TripItem } from '@/lib/queries/trips';
+import { useDeleteTripItem, type TripDay, type TripItem } from '@/lib/queries/trips';
 import {
   checkOutDate,
   groupReservations,
@@ -19,6 +21,7 @@ import {
   RESERVATION_ORDER,
   type ReservationEntry,
 } from '@/lib/reservations';
+import { readRoute, stopLabel, type Stop } from '@/lib/transportRoute';
 import { readFields, readPlace, type ItemFieldValues } from '@/lib/validation/tripItem';
 import { useTranslation, type TranslationKey } from '@/localization';
 
@@ -36,6 +39,9 @@ function ReservationCard({
   attachments,
   secrets,
   onPress,
+  onLongPress,
+  selecting,
+  selected,
 }: {
   entry: ReservationEntry;
   tripId: string;
@@ -43,6 +49,11 @@ function ReservationCard({
   /** Members-only fields from trip_item_secrets. */
   secrets: ItemFieldValues | undefined;
   onPress: () => void;
+  /** Starts selecting for bulk delete; only for editors. */
+  onLongPress?: () => void;
+  /** In selection mode a tap selects, so details aren't copied. */
+  selecting: boolean;
+  selected: boolean;
 }) {
   const theme = useTheme();
   const { activeTheme } = usePreferences();
@@ -51,6 +62,7 @@ function ReservationCard({
   const category = categoryForType(item.type);
   const fields = { ...readFields(item.details), ...secrets };
   const place = readPlace(item.details);
+  const route = category.key === 'transport' ? readRoute(item.details) : null;
 
   // "12.06.2026 · 10:30 - 13:15", or for a stay "12.06 15:00 → 15.06 11:00 · 3 gece".
   const subtitle = (() => {
@@ -66,15 +78,38 @@ function ReservationCard({
     return time ? `${formatDayDate(day.day_date)} · ${time}` : formatDayDate(day.day_date);
   })();
 
-  const rows = category.fields.filter((field) => field.kind === 'text' && typeof fields[field.key] === 'string');
+  // The route row shows where it leaves from and arrives at (#104).
+  const rows = category.fields.filter(
+    (field) =>
+      field.kind === 'text' &&
+      typeof fields[field.key] === 'string' &&
+      !(route && (field.key === 'from' || field.key === 'to'))
+  );
+
+  const routeEnd = (stop: Stop | null, align: 'left' | 'right') => (
+    <View style={[styles.routeEnd, align === 'right' && styles.routeEndRight]}>
+      <ThemedText type="subtitle" numberOfLines={1} style={styles.routeCode}>
+        {stop ? stopLabel(stop) : '…'}
+      </ThemedText>
+      {stop?.code ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={align === 'right' && styles.right}>
+          {stop.address ?? stop.name}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
 
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      accessibilityState={selecting ? { checked: selected } : undefined}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: theme.surface, borderLeftColor: category.color },
+        selected && { backgroundColor: theme.primarySoft, borderColor: theme.primary, borderWidth: 2 },
         elevation(activeTheme),
         pressed && styles.pressed,
       ]}
@@ -91,8 +126,32 @@ function ReservationCard({
             {subtitle}
           </ThemedText>
         </View>
-        <IconSymbol name="chevron.right" size={18} color={theme.textSecondary} />
+        {selecting ? (
+          <View
+            style={[
+              styles.check,
+              { borderColor: selected ? theme.primary : theme.border },
+              selected && { backgroundColor: theme.primary },
+            ]}
+          >
+            {selected ? <IconSymbol name="checkmark" size={14} color={theme.onPrimary} /> : null}
+          </View>
+        ) : (
+          <IconSymbol name="chevron.right" size={18} color={theme.textSecondary} />
+        )}
       </View>
+
+      {route && (route.from || route.to) ? (
+        <View style={styles.routeRow}>
+          {routeEnd(route.from, 'left')}
+          <View style={styles.routeMiddle}>
+            <View style={[styles.routeLine, { backgroundColor: category.color + '55' }]} />
+            <CategoryIconView icon={iconForType(item.type)} size={16} color={category.color} />
+            <View style={[styles.routeLine, { backgroundColor: category.color + '55' }]} />
+          </View>
+          {routeEnd(route.to, 'right')}
+        </View>
+      ) : null}
 
       {place ? (
         <View style={styles.placeRow}>
@@ -114,7 +173,7 @@ function ReservationCard({
                 </ThemedText>
                 {COPYABLE_FIELDS.has(field.key) ? (
                   <Pressable
-                    onPress={() => shareValue(value)}
+                    onPress={selecting ? onPress : () => shareValue(value)}
                     hitSlop={6}
                     accessibilityRole="button"
                     accessibilityHint={t('reservations.shareCopy')}
@@ -169,8 +228,57 @@ export function ReservationsPanel({
   const attachmentsQuery = useTripAttachments(tripId);
   const secretsQuery = useTripItemSecrets(tripId);
 
+  const deleteItem = useDeleteTripItem(tripId);
+  // Long press a card to select reservations and delete them together.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+
   const groups = groupReservations(items, days);
   const isEmpty = RESERVATION_ORDER.every((key) => groups[key].length === 0);
+  // Ignore ids that are gone (deleted here or by someone else).
+  const shownIds = new Set(RESERVATION_ORDER.flatMap((key) => groups[key].map((e) => e.item.id)));
+  const selected = [...picked].filter((id) => shownIds.has(id));
+  const selecting = selected.length > 0;
+
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const clearSelection = () => setPicked(new Set());
+
+  // The back button leaves selection mode first.
+  useEffect(() => {
+    if (!selecting) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPicked(new Set());
+      return true;
+    });
+    return () => sub.remove();
+  }, [selecting]);
+
+  const deleteSelected = () => {
+    const ids = selected;
+    showDialog(
+      t('reservations.deleteManyTitle').replace('{n}', String(ids.length)),
+      t('reservations.deleteManyConfirm'),
+      [
+        { text: t('trip.cancel'), style: 'cancel' },
+        {
+          text: t('trip.delete'),
+          style: 'destructive',
+          onPress: async () => {
+            clearSelection();
+            const results = await Promise.allSettled(ids.map((id) => deleteItem.mutateAsync(id)));
+            if (results.some((r) => r.status === 'rejected')) {
+              showDialog(t('auth.error'), t('reservations.deleteManyError'));
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const open = ({ item, day }: ReservationEntry) =>
     router.push(canEdit ? `/trips/${tripId}/reservations/${item.id}` : `/trips/${tripId}/days/${day.id}`);
@@ -202,12 +310,38 @@ export function ReservationsPanel({
         </View>
       ) : (
         <>
-          <View style={styles.topRow}>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.shrink}>
-              {t('reservations.copyHint')}
-            </ThemedText>
-            {addButton}
-          </View>
+          {selecting ? (
+            <View style={[styles.topRow, styles.selectionBar, { backgroundColor: theme.primarySoft }]}>
+              <Pressable
+                onPress={clearSelection}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={t('trip.cancel')}
+              >
+                <IconSymbol name="xmark" size={20} color={theme.text} />
+              </Pressable>
+              <ThemedText type="smallBold" style={styles.shrink}>
+                {t('reservations.selectedCount').replace('{n}', String(selected.length))}
+              </ThemedText>
+              <Pressable
+                onPress={deleteSelected}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.addButton, { backgroundColor: theme.error }, pressed && styles.pressed]}
+              >
+                <IconSymbol name="trash" size={16} color="#FFFFFF" />
+                <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
+                  {t('trip.delete')}
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.topRow}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.shrink}>
+                {canEdit ? t('reservations.copyAndSelectHint') : t('reservations.copyHint')}
+              </ThemedText>
+              {addButton}
+            </View>
+          )}
 
           {RESERVATION_ORDER.filter((key) => groups[key].length > 0).map((key) => (
             <View key={key} style={styles.section}>
@@ -221,7 +355,10 @@ export function ReservationsPanel({
                   tripId={tripId}
                   attachments={attachmentsQuery.data?.filter((a) => a.item_id === entry.item.id)}
                   secrets={secretsQuery.data?.get(entry.item.id)}
-                  onPress={() => open(entry)}
+                  onPress={() => (selecting ? toggle(entry.item.id) : open(entry))}
+                  onLongPress={canEdit ? () => toggle(entry.item.id) : undefined}
+                  selecting={selecting}
+                  selected={selecting && picked.has(entry.item.id)}
                 />
               ))}
             </View>
@@ -233,6 +370,50 @@ export function ReservationsPanel({
 }
 
 const styles = StyleSheet.create({
+  selectionBar: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  routeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  routeEnd: {
+    flex: 1,
+    minWidth: 0,
+  },
+  routeEndRight: {
+    alignItems: 'flex-end',
+  },
+  routeCode: {
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  right: {
+    textAlign: 'right',
+  },
+  routeMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    width: 72,
+  },
+  routeLine: {
+    flex: 1,
+    height: 2,
+    borderRadius: 1,
+  },
   content: {
     padding: 16,
     paddingBottom: 32,

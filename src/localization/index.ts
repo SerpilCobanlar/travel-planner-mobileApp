@@ -194,6 +194,19 @@ export const dictionaries = {
     },
     // Trip
     // File attachments (#75)
+    stops: {
+      from: 'Nereden',
+      to: 'Nereye',
+      choose: 'Seç',
+      airline: 'Havayolu',
+      chooseAirline: 'Havayolu seç',
+      searchAirport: 'Havalimanı, şehir veya kod (IST)',
+      searchStation: 'Tren istasyonu ara',
+      searchBusStation: 'Otogar ara',
+      searchPort: 'İskele veya liman ara',
+      searchAirline: 'Havayolu adı veya kodu (PC)',
+      useTyped: '"{name}" olarak kullan (konumsuz)',
+    },
     reservations: {
       empty: 'Henüz rezervasyon yok. Uçuş, otel ya da konser biletini ekle; PNR, adres ve belgeler gezi boyunca burada dursun.',
       add: 'Rezervasyon ekle',
@@ -204,6 +217,11 @@ export const dictionaries = {
       oneNight: '1 gece',
       tonight: 'Bu gece: {name}',
       copyHint: 'Bir bilgiyi kopyalamak için üzerine dokun.',
+      copyAndSelectHint: 'Kopyalamak için bir bilgiye dokun, toplu silmek için karta basılı tut.',
+      selectedCount: '{n} seçildi',
+      deleteManyTitle: '{n} rezervasyon silinsin mi?',
+      deleteManyConfirm: 'Seçilen rezervasyonlar ve dosyaları silinecek.',
+      deleteManyError: 'Bazı rezervasyonlar silinemedi.',
       food: 'Yeme-içme',
       newTitle: 'Rezervasyon ekle',
       editTitle: 'Rezervasyonu düzenle',
@@ -741,6 +759,19 @@ export const dictionaries = {
     },
     // Trip
     // File attachments (#75)
+    stops: {
+      from: 'From',
+      to: 'To',
+      choose: 'Choose',
+      airline: 'Airline',
+      chooseAirline: 'Choose airline',
+      searchAirport: 'Airport, city or code (IST)',
+      searchStation: 'Search train stations',
+      searchBusStation: 'Search bus stations',
+      searchPort: 'Search ferry piers or ports',
+      searchAirline: 'Airline name or code (PC)',
+      useTyped: 'Use "{name}" (no location)',
+    },
     reservations: {
       empty: 'No reservations yet. Add a flight, a hotel or a concert ticket; PNRs, addresses and documents stay here for the whole trip.',
       add: 'Add reservation',
@@ -751,6 +782,11 @@ export const dictionaries = {
       oneNight: '1 night',
       tonight: 'Tonight: {name}',
       copyHint: 'Tap a detail to copy it.',
+      copyAndSelectHint: 'Tap a detail to copy it, long press a card to select several.',
+      selectedCount: '{n} selected',
+      deleteManyTitle: 'Delete {n} reservations?',
+      deleteManyConfirm: 'The selected reservations and their files will be deleted.',
+      deleteManyError: 'Some reservations could not be deleted.',
       food: 'Food & drink',
       newTitle: 'Add reservation',
       editTitle: 'Edit reservation',

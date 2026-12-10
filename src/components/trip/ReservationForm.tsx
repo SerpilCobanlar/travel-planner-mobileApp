@@ -16,6 +16,8 @@ import { Radii } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayDate } from '@/lib/date';
 import { getPickedLocation } from '@/lib/locationStore';
+import { getPickedStop } from '@/lib/stopStore';
+import { stopKindFor, stopLabel, type Stop } from '@/lib/transportRoute';
 import { daysBetween, RESERVATION_ORDER, type ReservationCategory } from '@/lib/reservations';
 import {
   reservationCategory,
@@ -33,6 +35,9 @@ const SUBTYPES: Record<ReservationCategory, readonly ItemType[]> = {
   food: CATEGORIES.food.subtypes,
   event: CATEGORIES.event.subtypes,
 };
+
+/** Text fields the transport pickers fill in instead (#104). */
+const PICKED_FIELDS = new Set(['from', 'to']);
 
 /** Labels of the two time fields per kind. */
 const TIME_LABELS: Record<ReservationCategory, [TranslationKey, TranslationKey]> = {
@@ -87,6 +92,27 @@ export function ReservationForm({
   const set = (patch: Partial<ReservationFormValues>) => setValues((v) => ({ ...v, ...patch }));
   const subtypeLabel = (type: ItemType) => t(`item.types.${type}` as TranslationKey);
 
+  // Pick up the stop or airline chosen on the stop picker when we come back.
+  useFocusEffect(
+    useCallback(() => {
+      const picked = getPickedStop();
+      if (!picked) return;
+      setValues((v) => {
+        if (picked.field === 'airline') {
+          return { ...v, fields: { ...v.fields, company: picked.airline.name } };
+        }
+        const next = { ...v, [picked.field]: picked.stop };
+        // Name the trip leg after its route ("IST → FCO") until the user writes a title.
+        if (next.from && next.to && (!v.title.trim() || v.title === autoTitle.current)) {
+          const title = `${stopLabel(next.from)} → ${stopLabel(next.to)}`;
+          autoTitle.current = title;
+          next.title = title;
+        }
+        return next;
+      });
+    }, [])
+  );
+
   // Pick up the place chosen on the location picker when we come back.
   useFocusEffect(
     useCallback(() => {
@@ -120,6 +146,64 @@ export function ReservationForm({
       ...(wasStay !== nowStay && values.type ? { startTime: null, endTime: null, endDate: null } : {}),
     });
   };
+
+  const openStopPicker = (field: 'from' | 'to' | 'airline') => {
+    const other = field === 'from' ? values.to : field === 'to' ? values.from : null;
+    router.push({
+      pathname: '/trips/stop-picker' as RelativePathString,
+      params: {
+        field,
+        kind: field === 'airline' ? 'airline' : stopKindFor(values.type),
+        type: values.type ?? '',
+        ...(other?.latitude != null && other.longitude != null ? { near: `${other.longitude},${other.latitude}` } : {}),
+      },
+    });
+  };
+
+  const isFlight = values.type === 'flight';
+  // Stops (and a flight's airline) have their own pickers.
+  const isDetailField = (f: { key: string; kind: string }) =>
+    f.kind === 'text' && !(category === 'transport' && PICKED_FIELDS.has(f.key)) && !(isFlight && f.key === 'company');
+  const company = typeof values.fields.company === 'string' ? values.fields.company : '';
+
+  const stopButton = (field: 'from' | 'to', stop: Stop | null) => (
+    <Pressable
+      onPress={() => openStopPicker(field)}
+      accessibilityRole="button"
+      accessibilityLabel={t(field === 'from' ? 'stops.from' : 'stops.to')}
+      style={({ pressed }) => [
+        styles.dateButton,
+        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+        pressed && styles.pressed,
+      ]}
+    >
+      <IconSymbol name={field === 'from' ? 'stop.from' : 'stop.to'} size={20} color={color} />
+      <View style={styles.dateText}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t(field === 'from' ? 'stops.from' : 'stops.to')}
+        </ThemedText>
+        {stop ? (
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {stop.code ? `${stop.code} · ${stop.name}` : stop.name}
+          </ThemedText>
+        ) : (
+          <ThemedText themeColor="textSecondary">{t('stops.choose')}</ThemedText>
+        )}
+      </View>
+      {stop ? (
+        <Pressable
+          onPress={() => set({ [field]: null })}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('common.clear')}: ${t(field === 'from' ? 'stops.from' : 'stops.to')}`}
+        >
+          <IconSymbol name="xmark" size={16} color={theme.textSecondary} />
+        </Pressable>
+      ) : (
+        <IconSymbol name="chevron.right" size={18} color={theme.textSecondary} />
+      )}
+    </Pressable>
+  );
 
   const openLocationPicker = () => {
     const has = values.latitude !== null && values.longitude !== null;
@@ -268,6 +352,52 @@ export function ReservationForm({
           />
           <FieldError message={errors.title} />
 
+          {/* Route: where a transport leaves from and arrives at (#104) */}
+          {category === 'transport' && (
+            <View style={[styles.section, styles.routeStops]}>
+              {stopButton('from', values.from)}
+              {stopButton('to', values.to)}
+              {isFlight && (
+                <Pressable
+                  onPress={() => openStopPicker('airline')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('stops.airline')}
+                  style={({ pressed }) => [
+                    styles.dateButton,
+                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <IconSymbol name="ticket" size={20} color={color} />
+                  <View style={styles.dateText}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('stops.airline')}
+                    </ThemedText>
+                    {company ? (
+                      <ThemedText type="smallBold" numberOfLines={1}>
+                        {company}
+                      </ThemedText>
+                    ) : (
+                      <ThemedText themeColor="textSecondary">{t('stops.chooseAirline')}</ThemedText>
+                    )}
+                  </View>
+                  {company ? (
+                    <Pressable
+                      onPress={() => set({ fields: { ...values.fields, company: '' } })}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('common.clear')}: ${t('stops.airline')}`}
+                    >
+                      <IconSymbol name="xmark" size={16} color={theme.textSecondary} />
+                    </Pressable>
+                  ) : (
+                    <IconSymbol name="chevron.right" size={18} color={theme.textSecondary} />
+                  )}
+                </Pressable>
+              )}
+            </View>
+          )}
+
           {/* Date(s) */}
           <ThemedText style={[styles.label, styles.section]}>
             {isStay ? t('reservations.stayDates') : t('reservations.date')}
@@ -312,7 +442,7 @@ export function ReservationForm({
             </View>
           </View>
 
-          {/* Place: hotels, restaurants and venues. Transport gets its stops in #104. */}
+          {/* Place: hotels, restaurants and venues. Transport has its route above. */}
           {category !== 'transport' && (
             <View style={styles.section}>
               <ThemedText style={styles.label}>{t('reservations.location')}</ThemedText>
@@ -357,26 +487,24 @@ export function ReservationForm({
           )}
 
           {/* Kind specific details */}
-          {CATEGORIES[category].fields.some((f) => f.kind === 'text') && (
+          {CATEGORIES[category].fields.some(isDetailField) && (
             <View style={styles.section}>
               <ThemedText style={styles.label}>{t('reservations.details')}</ThemedText>
               <View style={styles.fieldGrid}>
-                {CATEGORIES[category].fields
-                  .filter((f) => f.kind === 'text')
-                  .map((field) => (
-                    <View key={field.key} style={styles.fieldCell}>
-                      <ThemedText style={styles.fieldLabel} themeColor="textSecondary">
-                        {t(`item.fields.${field.key}` as TranslationKey)}
-                      </ThemedText>
-                      <TextInput
-                        value={typeof values.fields[field.key] === 'string' ? (values.fields[field.key] as string) : ''}
-                        onChangeText={(text) => set({ fields: { ...values.fields, [field.key]: text } })}
-                        placeholder={t(`item.fields.${field.key}` as TranslationKey)}
-                        maxLength={80}
-                        autoCapitalize={field.key === 'pnr' ? 'characters' : 'sentences'}
-                      />
-                    </View>
-                  ))}
+                {CATEGORIES[category].fields.filter(isDetailField).map((field) => (
+                  <View key={field.key} style={styles.fieldCell}>
+                    <ThemedText style={styles.fieldLabel} themeColor="textSecondary">
+                      {t(`item.fields.${field.key}` as TranslationKey)}
+                    </ThemedText>
+                    <TextInput
+                      value={typeof values.fields[field.key] === 'string' ? (values.fields[field.key] as string) : ''}
+                      onChangeText={(text) => set({ fields: { ...values.fields, [field.key]: text } })}
+                      placeholder={t(`item.fields.${field.key}` as TranslationKey)}
+                      maxLength={80}
+                      autoCapitalize={field.key === 'pnr' ? 'characters' : 'sentences'}
+                    />
+                  </View>
+                ))}
               </View>
             </View>
           )}
@@ -525,6 +653,9 @@ const styles = StyleSheet.create({
   },
   dateText: {
     flex: 1,
+  },
+  routeStops: {
+    gap: 8,
   },
   row: {
     flexDirection: 'row',

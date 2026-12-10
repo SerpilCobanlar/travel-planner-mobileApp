@@ -68,11 +68,12 @@ export default function EditReservationScreen() {
       {
         text: t('trip.delete'),
         style: 'destructive',
-        onPress: () =>
-          deleteItem.mutate(itemId, {
-            onSuccess: () => router.back(),
-            onError: () => showDialog(t('auth.error'), t('item.deleteError')),
-          }),
+        // The list drops it right away (optimistic), so leave before this
+        // screen sees it gone; a failure puts it back and says so.
+        onPress: () => {
+          router.back();
+          deleteItem.mutateAsync(itemId).catch(() => showDialog(t('auth.error'), t('item.deleteError')));
+        },
       },
     ]);
 

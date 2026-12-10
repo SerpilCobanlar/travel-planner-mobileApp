@@ -72,6 +72,8 @@ export async function suggestPlaces(
     proximity?: [number, number];
     /** Limit results to these feature types, e.g. ['place', 'region', 'country'] for a trip destination. */
     types?: string[];
+    /** Only POIs of these Mapbox categories, e.g. ['railway_station'] (#104). */
+    poiCategories?: string[];
     signal?: AbortSignal;
   }
 ): Promise<PlaceSuggestion[]> {
@@ -87,6 +89,7 @@ export async function suggestPlaces(
   });
   if (options.proximity) params.set('proximity', options.proximity.join(','));
   if (options.types?.length) params.set('types', options.types.join(','));
+  if (options.poiCategories?.length) params.set('poi_category', options.poiCategories.join(','));
 
   const response = await fetch(`${BASE_URL}/suggest?${params}`, { signal: options.signal });
   if (!response.ok) throw new Error(`MapboxSuggestError ${response.status}`);

@@ -7,15 +7,16 @@
  *   them can't make it, they are marked as a conflict.
  * - Plans without a duration count as DEFAULT_DURATION_MINUTES and are marked
  *   as estimated.
- * - Travel time comes from the route legs between consecutive plans that have
- *   a location; plans without a location add only their duration.
+ * - Travel time comes from the day's route (dayRoute.ts): into each plan from
+ *   the stop before it; plans without a location add only their duration.
+ *   After a transport plan with a route, the next plan continues from its
+ *   arrival (#104).
  * - Notes have no time.
  *
  * Plans must already be in plan order (orderDayItems).
  */
 import { categoryForType } from '@/constants/categories';
 import { combineDayAndTime } from '@/lib/date';
-import type { RouteLeg } from '@/lib/mapboxDirections';
 
 export const DEFAULT_DAY_START = '09:00';
 export const DEFAULT_DURATION_MINUTES = 60;
@@ -57,19 +58,14 @@ export function hasLocation(plan: Pick<SchedulablePlan, 'latitude' | 'longitude'
 
 export function computeSchedule(
   plans: SchedulablePlan[],
-  options: { dayDate: string; startTime: string | null; legs?: RouteLeg[] | null }
+  /** `travel`: minutes into each plan from the stop before it (travelByPlan), when known. */
+  options: { dayDate: string; startTime: string | null; travel?: (number | null)[] | null }
 ): ScheduledTime[] {
   let cursor = Date.parse(combineDayAndTime(options.dayDate, toDayStartTime(options.startTime)));
-  let locatedCount = 0;
   let hasPrevious = false;
 
-  return plans.map((plan) => {
-    let travelMinutes: number | null = null;
-    if (hasLocation(plan)) {
-      const leg = locatedCount > 0 ? options.legs?.[locatedCount - 1] : undefined;
-      if (leg) travelMinutes = Math.round(leg.duration / 60);
-      locatedCount += 1;
-    }
+  return plans.map((plan, index) => {
+    const travelMinutes = options.travel?.[index] ?? null;
 
     if (categoryForType(plan.type).key === 'note') {
       return { start: null, end: null, fixed: false, estimated: false, conflict: false, travelMinutes: null };
