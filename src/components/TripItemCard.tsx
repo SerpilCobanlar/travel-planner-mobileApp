@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatTimeRange, toTimeString } from '@/lib/date';
 import type { ScheduledTime } from '@/lib/schedule';
 import type { DayTravelMode } from '@/lib/queries/trips';
+import { routeLabel } from '@/lib/transportRoute';
 import { formatDuration, readPlace } from '@/lib/validation/tripItem';
 
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
@@ -193,7 +194,7 @@ export default function TripItemCard({
             <View style={[styles.badge, styles.placeBadge, { backgroundColor: theme.primarySoft }]}>
               <IconSymbol name="mappin" size={14} color={theme.primary} />
               <ThemedText style={[styles.badgeText, styles.badgeTextShrink, { color: theme.primary }]} numberOfLines={1}>
-                {readPlace(item.details)?.name ?? t('item.locationAdded')}
+                {routeLabel(item) ?? readPlace(item.details)?.name ?? t('item.locationAdded')}
               </ThemedText>
             </View>
           )}

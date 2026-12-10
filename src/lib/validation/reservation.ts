@@ -17,6 +17,7 @@ import {
 import { combineDayAndTime, formatTime } from '@/lib/date';
 import type { TripDay, TripItem } from '@/lib/queries/trips';
 import { addDays, readStay } from '@/lib/reservations';
+import { readRoute, type Stop } from '@/lib/transportRoute';
 import {
   cleanFields,
   parseCost,
@@ -43,6 +44,9 @@ export type ReservationFormValues = {
   longitude: number | null;
   placeName: string | null;
   placeAddress: string | null;
+  /** Transport: where it leaves from and arrives at (#104). */
+  from: Stop | null;
+  to: Stop | null;
   fields: ItemFieldValues;
   cost: string;
   currency: string | null;
@@ -62,6 +66,8 @@ export const emptyReservationForm: ReservationFormValues = {
   longitude: null,
   placeName: null,
   placeAddress: null,
+  from: null,
+  to: null,
   fields: {},
   cost: '',
   currency: null,
@@ -103,6 +109,8 @@ export function rowToReservationForm(
   const place = readPlace(item.details);
   const stay = readStay(item.details);
   const isStay = categoryForType(item.type).key === 'stay';
+  const isTransport = categoryForType(item.type).key === 'transport';
+  const route = isTransport ? readRoute(item.details) : { from: null, to: null };
   return {
     type: isItemType(item.type) ? item.type : null,
     title: item.title,
@@ -114,6 +122,8 @@ export function rowToReservationForm(
     longitude: item.longitude,
     placeName: place?.name ?? null,
     placeAddress: place?.address ?? null,
+    from: route.from,
+    to: route.to,
     fields: { ...readFields(item.details), ...secrets },
     cost: item.cost !== null ? String(item.cost) : '',
     currency: item.currency,
@@ -132,16 +142,22 @@ export function toReservationRow(values: ReservationFormValues, days: TripDay[],
   if (!day) throw new Error('ReservationDayNotFound');
 
   const isStay = categoryForType(type).key === 'stay';
-  const all = cleanFields(type, values.fields);
+  const isTransport = categoryForType(type).key === 'transport';
+  // The stop names also go into the plain text fields the plan form shows.
+  const all = cleanFields(type, {
+    ...values.fields,
+    ...(isTransport ? { from: values.from?.name ?? '', to: values.to?.name ?? '' } : {}),
+  });
   const publicFields = Object.fromEntries(Object.entries(all).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey)));
   const secretFields = Object.fromEntries(
     Object.entries(all).filter(([key]) => SECRET_FIELDS.has(key as FieldKey))
   ) as ItemFieldValues;
 
-  const { place: _p, fields: _f, reservation: _r, stay: _s, ...other } = asObject(previousDetails);
+  const { place: _p, fields: _f, reservation: _r, stay: _s, route: _rt, ...other } = asObject(previousDetails);
   const details: Record<string, unknown> = { ...other, reservation: true };
   if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(publicFields).length > 0) details.fields = publicFields;
+  if (isTransport && (values.from || values.to)) details.route = { from: values.from, to: values.to };
   if (isStay) {
     details.stay = { checkOutDate: values.endDate, checkInTime: values.startTime, checkOutTime: values.endTime };
   }
@@ -165,8 +181,9 @@ export function toReservationRow(values: ReservationFormValues, days: TripDay[],
       start_at: isStay || !values.startTime ? null : combineDayAndTime(date, values.startTime),
       end_at: endAt,
       duration_minutes: null,
-      latitude: values.latitude,
-      longitude: values.longitude,
+      // A transport plan sits at its departure on the map.
+      latitude: isTransport ? (values.from?.latitude ?? null) : values.latitude,
+      longitude: isTransport ? (values.from?.longitude ?? null) : values.longitude,
       details: details as Json,
     },
     secretFields,

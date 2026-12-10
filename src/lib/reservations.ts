@@ -67,6 +67,26 @@ export function nightCount(item: Pick<TripItem, 'details'>, checkInDate: string)
   return daysBetween(checkInDate, checkOutDate(item, checkInDate));
 }
 
+/**
+ * Other stays that share at least one night with checkIn → checkOut. Back-to-back
+ * stays (one's check-out day is the other's check-in day) don't overlap.
+ */
+export function overlappingStays(
+  items: TripItem[],
+  days: TripDay[],
+  checkIn: string,
+  checkOut: string,
+  excludeId?: string
+): TripItem[] {
+  const dayById = new Map(days.map((d) => [d.id, d]));
+  return items.filter((item) => {
+    if (item.id === excludeId || !isStay(item)) return false;
+    const day = item.trip_day_id ? dayById.get(item.trip_day_id) : undefined;
+    if (!day) return false;
+    return day.day_date < checkOut && checkIn < checkOutDate(item, day.day_date);
+  });
+}
+
 export type ReservationEntry = { item: TripItem; day: TripDay };
 
 /** The trip's reservations by category, each in date and time order. */

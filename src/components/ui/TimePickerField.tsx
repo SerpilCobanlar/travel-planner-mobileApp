@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Platform, Pressable } from 'react-native';
 import DateTimePicker, { DateTimePickerChangeEvent } from '@react-native-community/datetimepicker';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -44,21 +44,27 @@ export function TimePickerField({ label, value, onChange, allowClear = true }: T
     }
   };
 
-  const handleClear = () => {
-    onChange(null);
-  };
+  // A small × inside the field instead of a text link above it, so long labels
+  // in half-width columns never collide with it.
+  const clearButton =
+    allowClear && value ? (
+      <Pressable
+        onPress={() => onChange(null)}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('common.clear')}: ${label}`}
+        style={[styles.clear, { backgroundColor: theme.border }]}
+      >
+        <IconSymbol name="xmark" size={12} color={theme.textSecondary} />
+      </Pressable>
+    ) : null;
 
   return (
     <View style={styles.container}>
-      <View style={styles.labelRow}>
-        <ThemedText style={styles.label}>{label}</ThemedText>
-        {allowClear && value && (
-          <TouchableOpacity onPress={handleClear} hitSlop={8}>
-             <ThemedText type="smallBold" style={{ color: theme.error }}>{t('common.clear')}</ThemedText>
-          </TouchableOpacity>
-        )}
-      </View>
-      
+      <ThemedText style={styles.label} numberOfLines={1}>
+        {label}
+      </ThemedText>
+
       {Platform.OS === 'ios' && value ? (
         <View style={styles.iosRow}>
           <View style={[styles.iosContainer, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -71,6 +77,7 @@ export function TimePickerField({ label, value, onChange, allowClear = true }: T
               style={styles.iosPicker}
             />
           </View>
+          {clearButton}
         </View>
       ) : (
         <>
@@ -82,9 +89,9 @@ export function TimePickerField({ label, value, onChange, allowClear = true }: T
             <ThemedText style={{ color: value ? theme.text : theme.textSecondary }}>
               {value || t('item.timePlaceholder')}
             </ThemedText>
-            <IconSymbol name="clock" size={20} color={theme.textSecondary} />
+            {clearButton ?? <IconSymbol name="clock" size={20} color={theme.textSecondary} />}
           </TouchableOpacity>
-          
+
           {show && (
             <DateTimePicker
               value={parsedTime}
@@ -105,14 +112,16 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     flex: 1,
   },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    alignItems: 'center',
-  },
   label: {
     fontWeight: '600',
+    marginBottom: 8,
+  },
+  clear: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     height: 48,
@@ -126,6 +135,7 @@ const styles = StyleSheet.create({
   iosRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
   iosContainer: {
     height: 48,
@@ -138,5 +148,5 @@ const styles = StyleSheet.create({
   iosPicker: {
     height: 48,
     width: 90,
-  }
+  },
 });

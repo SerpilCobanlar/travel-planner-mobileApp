@@ -37,9 +37,10 @@ import {
 import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
 import { useMovePlanToIdeas } from '@/lib/queries/ideas';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
-import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
+import { planDayRoute, travelByPlan } from '@/lib/dayRoute';
+import { useDayRoute } from '@/lib/queries/directions';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
-import { computeSchedule, hasLocation, orderByDistance, type ScheduledTime } from '@/lib/schedule';
+import { computeSchedule, orderByDistance, type ScheduledTime } from '@/lib/schedule';
 import { DayModeControls } from '@/components/trip/DayModeControls';
 
 export default function DayDetailScreen() {
@@ -119,18 +120,19 @@ export default function DayDetailScreen() {
   const updateDay = useUpdateTripDay(id);
   const mode: DayMode = (day?.mode as DayMode | undefined) ?? 'planned';
   const travelMode: DayTravelMode = (day?.travel_mode as DayTravelMode | undefined) ?? 'walking';
-  const located = items.filter(hasLocation);
-  const coordinates = located.map((i) => [i.longitude!, i.latitude!] as [number, number]);
-  const dayRoute = useDayRoute(travelMode, coordinates, mode === 'planned');
+  // Transport plans with a route split the day at their trip leg (#104).
+  const routePlan = planDayRoute(items);
+  const dayRoute = useDayRoute(travelMode, routePlan, mode === 'planned');
   const schedule = new Map<string, ScheduledTime>();
   if (day && mode === 'planned') {
-    const times = computeSchedule(items, { dayDate: day.day_date, startTime: day.start_time, legs: dayRoute.route?.legs });
+    const travel = travelByPlan(routePlan, dayRoute.routes, items.length);
+    const times = computeSchedule(items, { dayDate: day.day_date, startTime: day.start_time, travel });
     items.forEach((item, index) => schedule.set(item.id, times[index]));
   }
   let routeNote: string | null = null;
-  if (located.length > MAX_ROUTE_POINTS) routeNote = t('day.routeTooManyStops');
+  if (dayRoute.tooMany) routeNote = t('day.routeTooManyStops');
   else if (dayRoute.canRoute && dayRoute.isError) routeNote = t('day.routeError');
-  else if (dayRoute.canRoute && dayRoute.isFetching && !dayRoute.data) routeNote = t('day.routeLoading');
+  else if (dayRoute.canRoute && dayRoute.isLoading) routeNote = t('day.routeLoading');
 
   const changeDay = (values: TripDaySettings) => {
     if (!day) return;
@@ -258,7 +260,7 @@ export default function DayDetailScreen() {
         <DayModeControls
           day={day}
           canEdit={canEdit}
-          locatedCount={located.length}
+          locatedCount={routePlan.points.length}
           routeNote={routeNote}
           onChange={changeDay}
           onConvertToPlanned={convertToPlanned}

@@ -427,3 +427,6 @@ enabled = true
 # header or a signed-in user itself.
 [functions.storage-cleanup]
 verify_jwt = false
+
+[functions.reference-sync]
+verify_jwt = false

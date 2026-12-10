@@ -11,7 +11,8 @@ import TripItemCard from '@/components/TripItemCard';
 import { useTripDays, useTripItems } from '@/lib/queries/trips';
 import { isStay } from '@/lib/reservations';
 import type { DirectionProfile } from '@/lib/mapboxDirections';
-import { MAX_ROUTE_POINTS, useDayRoute } from '@/lib/queries/directions';
+import { planDayRoute } from '@/lib/dayRoute';
+import { useDayRoute } from '@/lib/queries/directions';
 import { MAX_GOOGLE_ROUTE_STOPS, openGoogleMaps, routeUrl } from '@/lib/googleMaps';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { showDialog } from '@/components/ui/Dialog';
@@ -49,21 +50,46 @@ export default function DayMapScreen() {
     [itemsQuery.data, dayId]
   );
 
-  const coordinates = useMemo(
-    () => items.map((i) => [i.longitude!, i.latitude!] as [number, number]),
-    [items]
-  );
+  // Transport plans with a route add their arrival and split the route at the
+  // trip leg, drawn dashed (#104).
+  const routePlan = useMemo(() => planDayRoute(items), [items]);
+  const arrivals = routePlan.tripLegs;
 
   // Cached per profile + coordinates and shared with the day screen's time
   // flow: switching walking/driving back and forth doesn't call the API again.
-  const routeQuery = useDayRoute(profile, coordinates, ordered);
-  const { canRoute, route } = routeQuery;
-  const routeLoading = canRoute && routeQuery.isFetching && !routeQuery.data;
+  const routeQuery = useDayRoute(profile, routePlan, ordered);
+  const { canRoute } = routeQuery;
+  const routeLoading = canRoute && routeQuery.isLoading;
   let routeError: string | null = null;
   if (!ordered) routeError = null;
-  else if (items.length === 1) routeError = t('trip.routeMinTwoLocations');
-  else if (items.length > MAX_ROUTE_POINTS) routeError = t('trip.routeMax25Locations');
+  else if (routePlan.points.length === 1) routeError = t('trip.routeMinTwoLocations');
+  else if (routeQuery.tooMany) routeError = t('trip.routeMax25Locations');
   else if (canRoute && routeQuery.isError) routeError = t('trip.routeCreateError');
+
+  const routeShape = useMemo(() => {
+    const lines = routeQuery.routes.flatMap((r) => (r?.geometry ? [r.geometry] : []));
+    return lines.length
+      ? {
+          type: 'FeatureCollection' as const,
+          features: lines.map((geometry) => ({ type: 'Feature' as const, properties: {}, geometry })),
+        }
+      : null;
+  }, [routeQuery.routes]);
+
+  const tripLegShape = useMemo(
+    () =>
+      arrivals.length
+        ? {
+            type: 'FeatureCollection' as const,
+            features: arrivals.map((leg) => ({
+              type: 'Feature' as const,
+              properties: {},
+              geometry: { type: 'LineString' as const, coordinates: [leg.from, leg.to] },
+            })),
+          }
+        : null,
+    [arrivals]
+  );
 
   const googleRoute = routeUrl(
     items.map((i) => ({ latitude: i.latitude!, longitude: i.longitude! })),
@@ -103,7 +129,7 @@ export default function DayMapScreen() {
       }
     }
 
-    if (items.length === 1) {
+    if (routePlan.points.length === 1) {
       const item = items[0];
       return {
         centerCoordinate: [item.longitude!, item.latitude!] as [number, number],
@@ -117,14 +143,12 @@ export default function DayMapScreen() {
     let minLng = 180;
     let maxLng = -180;
 
-    items.forEach((item) => {
-      if (item.latitude !== null && item.longitude !== null) {
-        if (item.latitude < minLat) minLat = item.latitude;
-        if (item.latitude > maxLat) maxLat = item.latitude;
-        if (item.longitude < minLng) minLng = item.longitude;
-        if (item.longitude > maxLng) maxLng = item.longitude;
-      }
-    });
+    for (const { coordinate: [lng, lat] } of routePlan.points) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
 
     return {
       bounds: {
@@ -137,7 +161,7 @@ export default function DayMapScreen() {
       },
       animationDuration: 500,
     };
-  }, [items, focusItemId]);
+  }, [items, routePlan, focusItemId]);
 
   if (loading) {
     return (
@@ -187,8 +211,23 @@ export default function DayMapScreen() {
             <Mapbox.Camera {...cameraSettings} />
           )}
 
-          {route && route.geometry && (
-            <Mapbox.ShapeSource id="routeSource" shape={route.geometry}>
+          {tripLegShape && (
+            <Mapbox.ShapeSource id="tripLegSource" shape={tripLegShape}>
+              <Mapbox.LineLayer
+                id="tripLegLine"
+                style={{
+                  lineColor: theme.secondary,
+                  lineWidth: 3,
+                  lineOpacity: 0.8,
+                  lineDasharray: [2, 2],
+                  lineCap: 'round',
+                }}
+              />
+            </Mapbox.ShapeSource>
+          )}
+
+          {routeShape && (
+            <Mapbox.ShapeSource id="routeSource" shape={routeShape}>
               <Mapbox.LineLayer
                 id="routeLine"
                 style={{
@@ -223,6 +262,19 @@ export default function DayMapScreen() {
             </Mapbox.ShapeSource>
           )}
 
+          {arrivals.map((leg) => (
+            <Mapbox.PointAnnotation
+              key={`arrival-${items[leg.itemIndex].id}`}
+              id={`arrival-${items[leg.itemIndex].id}`}
+              coordinate={leg.to}
+              onSelected={() => setSelectedItemId(items[leg.itemIndex].id)}
+            >
+              <View style={[styles.markerContainer, { backgroundColor: theme.secondary, borderColor: theme.background }]}>
+                <IconSymbol name="stop.to" size={14} color="#ffffff" />
+              </View>
+            </Mapbox.PointAnnotation>
+          ))}
+
           {items.map((item, index) => {
             const isSelected = item.id === selectedItemId;
             return (
@@ -256,7 +308,7 @@ export default function DayMapScreen() {
         </Mapbox.MapView>
 
         <View style={styles.topOverlay} pointerEvents="box-none">
-          {ordered && items.length > 1 && items.length <= MAX_ROUTE_POINTS && (
+          {ordered && canRoute && (
             <View style={[styles.segmentedControl, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               <TouchableOpacity
                 style={[styles.segmentBtn, profile === 'walking' && { backgroundColor: theme.background }]}
@@ -283,13 +335,13 @@ export default function DayMapScreen() {
             </View>
           )}
 
-          {!routeLoading && route && (
+          {!routeLoading && routeQuery.hasRoute && (
             <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <ThemedText type="smallBold">
                 {profile === 'walking' ? t('trip.walking') : t('trip.driving')}
               </ThemedText>
               <ThemedText type="default">
-                {formatDistance(route.distance)} • {formatDuration(route.duration)}
+                {formatDistance(routeQuery.distance)} • {formatDuration(routeQuery.duration)}
               </ThemedText>
             </View>
           )}

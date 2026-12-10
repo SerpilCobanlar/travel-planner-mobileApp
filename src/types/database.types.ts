@@ -14,6 +14,78 @@ export type Database = {
   }
   public: {
     Tables: {
+      airlines: {
+        Row: {
+          country_code: string | null
+          iata: string
+          icao: string | null
+          id: string
+          name: string
+          name_tr: string | null
+          search: string
+          synced_at: string
+        }
+        Insert: {
+          country_code?: string | null
+          iata: string
+          icao?: string | null
+          id: string
+          name: string
+          name_tr?: string | null
+          search: string
+          synced_at?: string
+        }
+        Update: {
+          country_code?: string | null
+          iata?: string
+          icao?: string | null
+          id?: string
+          name?: string
+          name_tr?: string | null
+          search?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
+      airports: {
+        Row: {
+          city: string | null
+          country_code: string | null
+          iata: string
+          icao: string | null
+          latitude: number
+          longitude: number
+          name: string
+          search: string
+          size: number
+          synced_at: string
+        }
+        Insert: {
+          city?: string | null
+          country_code?: string | null
+          iata: string
+          icao?: string | null
+          latitude: number
+          longitude: number
+          name: string
+          search: string
+          size?: number
+          synced_at?: string
+        }
+        Update: {
+          city?: string | null
+          country_code?: string | null
+          iata?: string
+          icao?: string | null
+          latitude?: number
+          longitude?: number
+          name?: string
+          search?: string
+          size?: number
+          synced_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -432,6 +504,26 @@ export type Database = {
           trip_id: string
           trip_title: string
         }[]
+      }
+      search_airlines: {
+        Args: { max_results?: number; q: string }
+        Returns: Database["public"]["Tables"]["airlines"]["Row"][]
+        SetofOptions: {
+          from: "*"
+          to: "airlines"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      search_airports: {
+        Args: { max_results?: number; q: string }
+        Returns: Database["public"]["Tables"]["airports"]["Row"][]
+        SetofOptions: {
+          from: "*"
+          to: "airports"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
     }
     Enums: {
