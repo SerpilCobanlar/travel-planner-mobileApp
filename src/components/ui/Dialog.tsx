@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,28 +14,29 @@ export type DialogButton = {
 type DialogRequest = { title: string; message?: string; buttons?: DialogButton[] };
 
 let presenter: ((request: DialogRequest) => void) | null = null;
+// Dialogs asked for before the host mounts wait here, so the system alert never shows.
+let pending: DialogRequest[] = [];
 
 /**
  * Themed replacement for `Alert.alert` with the same arguments, so dialogs
  * match the app instead of the system style. Rendered by `<DialogHost />`.
  */
 export function showDialog(title: string, message?: string, buttons?: DialogButton[]) {
-  if (presenter) {
-    presenter({ title, message, buttons });
-  } else {
-    // Host not mounted yet (e.g. very early in startup): fall back to the system dialog.
-    Alert.alert(title, message, buttons);
-  }
+  if (presenter) presenter({ title, message, buttons });
+  else pending.push({ title, message, buttons });
 }
 
 /** Mount once near the root, inside the theme and preferences providers. */
 export function DialogHost() {
   const theme = useTheme();
   const { t } = useTranslation();
-  const [queue, setQueue] = useState<DialogRequest[]>([]);
+  const [queue, setQueue] = useState<DialogRequest[]>(() => pending.splice(0));
 
   useEffect(() => {
-    presenter = (request) => setQueue((prev) => [...prev, request]);
+    const present = (request: DialogRequest) => setQueue((prev) => [...prev, request]);
+    presenter = present;
+    // Anything asked for between the first render and now.
+    pending.splice(0).forEach(present);
     return () => {
       presenter = null;
     };

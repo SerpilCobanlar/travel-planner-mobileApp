@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { BorderRadius } from '@/constants/theme';
@@ -9,13 +9,15 @@ interface ToggleRowProps {
   labelTrue: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  /** E.g. no vertical margin when it sits next to another field. */
+  style?: StyleProp<ViewStyle>;
 }
 
-export function ToggleRow({ labelFalse, labelTrue, value, onValueChange }: ToggleRowProps) {
+export function ToggleRow({ labelFalse, labelTrue, value, onValueChange, style }: ToggleRowProps) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+    <View style={[styles.container, { backgroundColor: theme.backgroundElement }, style]}>
       <TouchableOpacity 
         style={[styles.option, !value && [styles.selected, { backgroundColor: theme.primary }]]} 
         onPress={() => onValueChange(false)}
@@ -37,7 +39,8 @@ export function ToggleRow({ labelFalse, labelTrue, value, onValueChange }: Toggl
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    height: 44,
+    // Same height as text, time and select fields, so it lines up next to them.
+    height: 48,
     borderRadius: BorderRadius.md,
     padding: 4,
     marginVertical: 16,

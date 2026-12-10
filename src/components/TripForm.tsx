@@ -3,24 +3,25 @@
  * the screen only loads data and saves the validated values.
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ThemedText } from '@/components/themed-text';
 import { TextInput } from '@/components/ui/TextInput';
 import { Button } from '@/components/ui/Button';
-import { DatePickerField } from '@/components/ui/DatePickerField';
+import { CalendarSheet } from '@/components/ui/CalendarSheet';
+import { IconSymbol } from '@/components/ui/IconSymbol';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { FieldError } from '@/components/ui/FieldError';
 import { CoverPicker } from '@/components/trip/CoverPicker';
 import { DestinationField } from '@/components/trip/DestinationField';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  tripFormSchema,
-  TripFormOutput,
-  TripFormValues,
-} from '@/lib/validation/trip';
+import { daysBetween } from '@/lib/reservations';
+import { addYears } from 'date-fns/addYears';
+import { formatDayDate, toDayString } from '@/lib/date';
+import { Radii } from '@/constants/theme';
+import { tripFormSchema, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
 
 interface TripFormProps {
   defaultValues: TripFormValues;
@@ -48,6 +49,15 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
   });
 
   const destination = useWatch({ control, name: 'destination' });
+  const startDate = useWatch({ control, name: 'startDate' });
+  const endDate = useWatch({ control, name: 'endDate' });
+  const [calendarOpen, setCalendarOpen] = React.useState(false);
+  // Trips from two years back (to log a past one) up to five years ahead.
+  const [dateWindow] = React.useState(() => ({
+    min: toDayString(addYears(new Date(), -2)),
+    max: toDayString(addYears(new Date(), 5)),
+  }));
+  const dayCount = startDate && endDate ? daysBetween(startDate, endDate) + 1 : 0;
 
   const submit = handleSubmit(async (values) => {
     setServerError(null);
@@ -137,28 +147,47 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
         )}
       />
 
-      <View style={styles.row}>
-        <View style={styles.halfCol}>
-          <Controller
-            control={control}
-            name="startDate"
-            render={({ field }) => (
-              <DatePickerField label={t('trip.startDate')} value={field.value} onChange={field.onChange} />
-            )}
-          />
-          <FieldError message={errors.startDate?.message} />
-        </View>
-        <View style={styles.halfCol}>
-          <Controller
-            control={control}
-            name="endDate"
-            render={({ field }) => (
-              <DatePickerField label={t('trip.endDate')} value={field.value} onChange={field.onChange} />
-            )}
-          />
-          <FieldError message={errors.endDate?.message} />
-        </View>
-      </View>
+      {/* Trip dates: one calendar for the start and the end (#76 look). */}
+      <ThemedText style={styles.label}>{t('trip.dates')}</ThemedText>
+      <Pressable
+        onPress={() => setCalendarOpen(true)}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.dateButton,
+          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          pressed && styles.pressed,
+        ]}
+      >
+        <IconSymbol name="calendar" size={20} color={theme.primary} />
+        <ThemedText
+          style={styles.dateText}
+          themeColor={startDate ? undefined : 'textSecondary'}
+          type={startDate ? 'smallBold' : 'default'}
+        >
+          {startDate && endDate
+            ? `${formatDayDate(startDate)} → ${formatDayDate(endDate)} · ${t('trip.dayCount').replace('{n}', String(dayCount))}`
+            : t('trip.pickDates')}
+        </ThemedText>
+        <IconSymbol name="chevron.down" size={18} color={theme.textSecondary} />
+      </Pressable>
+      <FieldError message={errors.startDate?.message ?? errors.endDate?.message} />
+      <CalendarSheet
+        visible={calendarOpen}
+        title={t('trip.dates')}
+        hint={t('trip.datesHint')}
+        mode="range"
+        allowSameDay
+        minDate={startDate && startDate < dateWindow.min ? startDate : dateWindow.min}
+        maxDate={endDate && endDate > dateWindow.max ? endDate : dateWindow.max}
+        value={{ start: startDate || null, end: endDate || null }}
+        onConfirm={({ start, end }) => {
+          setCalendarOpen(false);
+          setValue('startDate', start ?? '', { shouldValidate: true });
+          setValue('endDate', end ?? '', { shouldValidate: true });
+        }}
+        onClose={() => setCalendarOpen(false)}
+      />
+      <View style={styles.spacer} />
 
       <Controller
         control={control}
@@ -210,12 +239,21 @@ const styles = StyleSheet.create({
     height: 80,
     textAlignVertical: 'top',
   },
-  row: {
+  dateButton: {
     flexDirection: 'row',
-    gap: 16,
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radii.control,
+    borderWidth: 1,
   },
-  halfCol: {
+  dateText: {
     flex: 1,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   submitButton: {
     marginTop: 24,

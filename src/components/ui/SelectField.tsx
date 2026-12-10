@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Modal, FlatList } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/localization';
@@ -24,7 +24,6 @@ interface SelectFieldProps {
 export function SelectField({ label, value, options, onChange, placeholder, disabled }: SelectFieldProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
 
   const selectedOption = options.find((o) => o.value === value);
@@ -37,13 +36,13 @@ export function SelectField({ label, value, options, onChange, placeholder, disa
   return (
     <View style={styles.container}>
       <ThemedText style={styles.label}>{label}</ThemedText>
-      
-      <TouchableOpacity 
+
+      <TouchableOpacity
         style={[
-          styles.input, 
+          styles.input,
           { borderColor: theme.border, backgroundColor: disabled ? theme.backgroundSelected : theme.backgroundElement },
-          disabled && { opacity: 0.6 }
-        ]} 
+          disabled && { opacity: 0.6 },
+        ]}
         onPress={() => !disabled && setModalVisible(true)}
         activeOpacity={0.7}
         disabled={disabled}
@@ -53,37 +52,32 @@ export function SelectField({ label, value, options, onChange, placeholder, disa
         </ThemedText>
         <IconSymbol name="chevron.right" size={20} color={theme.textSecondary} />
       </TouchableOpacity>
-      
-      <Modal visible={modalVisible} animationType="slide" transparent={true}>
-        <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-          <View style={[styles.modalContent, { backgroundColor: theme.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <ThemedText type="subtitle">{label}</ThemedText>
-              <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
-                <ThemedText style={{ color: theme.primary, fontWeight: 'bold' }}>{t('common.close')}</ThemedText>
+
+      <BottomSheet
+        visible={modalVisible}
+        title={label}
+        onClose={() => setModalVisible(false)}
+        contentStyle={styles.sheetContent}
+      >
+        <FlatList
+          data={options}
+          keyExtractor={(item) => item.value}
+          renderItem={({ item }) => {
+            const selected = item.value === value;
+            return (
+              <TouchableOpacity
+                style={[styles.optionRow, { borderBottomColor: theme.border }]}
+                onPress={() => handleSelect(item.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+              >
+                <ThemedText style={selected && { color: theme.primary, fontWeight: '700' }}>{item.label}</ThemedText>
+                {selected ? <IconSymbol name="checkmark" size={18} color={theme.primary} /> : null}
               </TouchableOpacity>
-            </View>
-            <FlatList
-              data={options}
-              keyExtractor={(item) => item.value}
-              renderItem={({ item }) => (
-                <TouchableOpacity 
-                  style={[styles.optionRow, { borderBottomColor: theme.border }]}
-                  onPress={() => handleSelect(item.value)}
-                >
-                  <ThemedText style={[
-                    item.value === value && { color: theme.primary, fontWeight: 'bold' }
-                  ]}>
-                    {item.label}
-                  </ThemedText>
-                </TouchableOpacity>
-              )}
-            />
-            {/* Keep the last option above the home indicator / gesture bar */}
-            <View style={{ height: insets.bottom }} />
-          </View>
-        </View>
-      </Modal>
+            );
+          }}
+        />
+      </BottomSheet>
     </View>
   );
 }
@@ -106,30 +100,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '70%',
-    paddingBottom: 20,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-  },
-  closeBtn: {
-    padding: 4,
+  // Rows run edge to edge in the sheet.
+  sheetContent: {
+    paddingHorizontal: 0,
+    marginTop: 8,
   },
   optionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: 16,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  }
+  },
 });

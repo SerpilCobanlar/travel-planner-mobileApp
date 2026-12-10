@@ -89,6 +89,7 @@ export function DayModeControls({
               labelTrue={t('trip.driving')}
               value={(day.travel_mode as DayTravelMode) === 'driving'}
               onValueChange={(driving) => onChange({ travel_mode: driving ? 'driving' : 'walking' })}
+              style={styles.toggle}
             />
           </View>
         </View>
@@ -155,6 +156,10 @@ const styles = StyleSheet.create({
   label: {
     marginBottom: 8,
     fontWeight: '600',
+  },
+  // Lines up with the start time box next to it.
+  toggle: {
+    marginVertical: 0,
   },
   routeNote: {
     marginTop: -8,

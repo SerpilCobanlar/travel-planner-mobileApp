@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import type { Camera as CameraRef, ShapeSource } from '@rnmapbox/maps';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
-import { ProfileButton } from '@/components/ProfileButton';
+import { TabHeader, TAB_HEADER_HEIGHT } from '@/components/TabHeader';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import TripCard from '@/components/TripCard';
@@ -320,7 +320,7 @@ export default function DiscoverScreen() {
           </Mapbox.ShapeSource>
         </Mapbox.MapView>
 
-        <ProfileButton style={styles.profileButton} />
+        <TabHeader overlay />
 
         <Pressable
           onPress={goToMyLocation}
@@ -384,15 +384,11 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
-  profileButton: {
-    position: 'absolute',
-    top: 12,
-    right: 14,
-  },
   locationButton: {
     position: 'absolute',
-    top: 64,
-    right: 12,
+    top: TAB_HEADER_HEIGHT + 4,
+    // Centered under the profile button (40 wide, 16 from the edge).
+    right: 16 + (40 - 44) / 2,
     width: 44,
     height: 44,
     borderRadius: 22,
