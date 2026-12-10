@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,91 +34,73 @@ export function DayPickerModal({
   const { t } = useTranslation();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('item.cancel')} />
-      <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        <ThemedText style={styles.title} type="subtitle">
-          {title}
-        </ThemedText>
-        {extraOption && (
-          <Pressable
-            onPress={extraOption.onPress}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.row,
-              { borderBottomColor: theme.border },
-              pressed && { backgroundColor: theme.backgroundElement },
-            ]}
-          >
-            <View style={styles.extraRow}>
-              <IconSymbol name="lightbulb" size={18} color={theme.primary} />
-              <ThemedText type="smallBold" style={{ color: theme.primary }}>
-                {extraOption.label}
-              </ThemedText>
-            </View>
-            {extraOption.hint ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                {extraOption.hint}
-              </ThemedText>
-            ) : null}
-          </Pressable>
-        )}
-        <FlatList
-          data={days}
-          keyExtractor={(day) => day.id}
-          renderItem={({ item: day }) => {
-            const disabled = day.id === disabledDayId;
-            return (
-              <Pressable
-                onPress={() => onSelect(day)}
-                disabled={disabled}
-                accessibilityRole="button"
-                accessibilityState={{ disabled }}
-                style={({ pressed }) => [
-                  styles.row,
-                  { borderBottomColor: theme.border },
-                  pressed && { backgroundColor: theme.backgroundElement },
-                  disabled && styles.disabledRow,
-                ]}
-              >
-                <ThemedText type="smallBold">
-                  {t('trip.day')} {day.day_number}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {formatDayDate(day.day_date)}
-                  {day.title ? ` · ${day.title}` : ''}
-                </ThemedText>
-              </Pressable>
-            );
-          }}
-        />
-        <Pressable onPress={onClose} style={styles.cancel} accessibilityRole="button">
-          <ThemedText style={{ color: theme.primary }} type="smallBold">
-            {t('item.cancel')}
-          </ThemedText>
+    <BottomSheet visible={visible} title={title} onClose={onClose} contentStyle={styles.sheetContent}>
+      {extraOption && (
+        <Pressable
+          onPress={extraOption.onPress}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.row,
+            { borderBottomColor: theme.border },
+            pressed && { backgroundColor: theme.backgroundElement },
+          ]}
+        >
+          <View style={styles.extraRow}>
+            <IconSymbol name="lightbulb" size={18} color={theme.primary} />
+            <ThemedText type="smallBold" style={{ color: theme.primary }}>
+              {extraOption.label}
+            </ThemedText>
+          </View>
+          {extraOption.hint ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {extraOption.hint}
+            </ThemedText>
+          ) : null}
         </Pressable>
-      </View>
-    </Modal>
+      )}
+      <FlatList
+        data={days}
+        keyExtractor={(day) => day.id}
+        renderItem={({ item: day }) => {
+          const disabled = day.id === disabledDayId;
+          return (
+            <Pressable
+              onPress={() => onSelect(day)}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              style={({ pressed }) => [
+                styles.row,
+                { borderBottomColor: theme.border },
+                pressed && { backgroundColor: theme.backgroundElement },
+                disabled && styles.disabledRow,
+              ]}
+            >
+              <ThemedText type="smallBold">
+                {t('trip.day')} {day.day_number}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {formatDayDate(day.day_date)}
+                {day.title ? ` · ${day.title}` : ''}
+              </ThemedText>
+            </Pressable>
+          );
+        }}
+      />
+      <Pressable onPress={onClose} style={styles.cancel} accessibilityRole="button">
+        <ThemedText style={{ color: theme.primary }} type="smallBold">
+          {t('item.cancel')}
+        </ThemedText>
+      </Pressable>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  sheet: {
-    maxHeight: '60%',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-  title: {
-    fontSize: 18,
-    paddingHorizontal: 20,
-    marginBottom: 8,
+  // Rows run edge to edge in the sheet.
+  sheetContent: {
+    paddingHorizontal: 0,
+    marginTop: 8,
   },
   row: {
     paddingHorizontal: 20,

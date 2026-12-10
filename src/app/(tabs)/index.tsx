@@ -8,8 +8,9 @@ import TripCard from '@/components/TripCard';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
-import { ProfileButton } from '@/components/ProfileButton';
+import { TabHeader } from '@/components/TabHeader';
 import { InvitationCard } from '@/components/InvitationCard';
+import { HomeTodayCard } from '@/components/trip/HomeTodayCard';
 import { tripTimingLabel } from '@/components/trip/TripTimingBadge';
 import { elevation, Radii } from '@/constants/theme';
 import { useTranslation, type TranslationKey } from '@/localization';
@@ -17,8 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { TripListItem, useProfileUsername, useTrips } from '@/lib/queries/trips';
 import { memberErrorKey, useReceivedInvitations, useRespondToInvitation } from '@/lib/queries/members';
-import { toDayString, tripTiming } from '@/lib/date';
-import { supabase } from '@/lib/supabaseClient';
+import { tripTiming } from '@/lib/date';
 import type { ReceivedInvitation } from '@/lib/tripInvitations';
 
 type Section = { key: 'ongoing' | 'upcoming' | 'past'; title: TranslationKey; data: TripListItem[] };
@@ -93,22 +93,10 @@ export default function HomeScreen() {
     return t('home.greetingTextNone');
   })();
 
-  // During a trip, "Today" opens today's day; otherwise the next trip.
-  const openFocus = async () => {
+  // During a trip, "Today" opens the Today screen (#77); otherwise the next trip.
+  const openFocus = () => {
     if (!focus) return;
-    if (focusTiming?.kind === 'ongoing') {
-      const { data } = await supabase
-        .from('trip_days')
-        .select('id')
-        .eq('trip_id', focus.id)
-        .eq('day_date', toDayString(new Date()))
-        .maybeSingle();
-      if (data) {
-        router.push(`/trips/${focus.id}/days/${data.id}`);
-        return;
-      }
-    }
-    router.push(`/trips/${focus.id}`);
+    router.push(focusTiming?.kind === 'ongoing' ? `/trips/${focus.id}/today` : `/trips/${focus.id}`);
   };
 
   const answer = (invitation: ReceivedInvitation, accept: boolean) =>
@@ -200,6 +188,10 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {current && focusTiming?.kind === 'ongoing' && (
+        <HomeTodayCard tripId={current.id} title={current.title} caption={tripTimingLabel(focusTiming, t)} />
+      )}
+
       {invitations.length > 0 && (
         <View style={styles.invitations}>
           <ThemedText type="smallBold" style={styles.sectionTitle}>
@@ -230,12 +222,7 @@ export default function HomeScreen() {
   return (
     <Screen safeArea padded={false}>
       {/* Stays put while the list scrolls, so the profile is always one tap away. */}
-      <View style={[styles.topBar, { backgroundColor: theme.background }]}>
-        <ThemedText type="subtitle" style={styles.brand}>
-          Tripath
-        </ThemedText>
-        <ProfileButton />
-      </View>
+      <TabHeader title="Tripath" />
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
@@ -275,18 +262,6 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
-  brand: {
-    fontSize: 24,
-    lineHeight: 32,
-  },
   listContent: {
     paddingHorizontal: 16,
     paddingTop: 4,

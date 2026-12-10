@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { ProfileButton } from '@/components/ProfileButton';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { TabHeader } from '@/components/TabHeader';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
@@ -38,13 +38,9 @@ export default function BlogScreen() {
   const theme = useTheme();
 
   return (
-    <Screen scrollable safeArea>
-      <View style={styles.header}>
-        <ThemedText type="title" style={styles.headerTitle}>
-          {t('tabs.blog')}
-        </ThemedText>
-        <ProfileButton />
-      </View>
+    <Screen safeArea padded={false}>
+      <TabHeader title={t('tabs.blog')} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
       <View style={styles.hero}>
         <View style={[styles.heroIcon, { backgroundColor: theme.primarySoft }]}>
@@ -81,19 +77,15 @@ export default function BlogScreen() {
           </View>
         ))}
       </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  headerTitle: {
-    fontSize: 24,
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
   },
   hero: {
     alignItems: 'center',

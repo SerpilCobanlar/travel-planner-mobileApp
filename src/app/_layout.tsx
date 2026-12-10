@@ -101,6 +101,7 @@ function RootLayoutNav() {
           <Stack.Screen name="trips/[id]/ideas/[itemId]/edit" />
           <Stack.Screen name="trips/location-picker" />
           <Stack.Screen name="trips/stop-picker" />
+          <Stack.Screen name="trips/[id]/today" />
         </Stack.Protected>
 
         {/* Opened from the password reset email; must work signed in or out (#52). */}

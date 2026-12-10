@@ -30,17 +30,14 @@ import {
   useTripDays,
   useTripItems,
   useUpdateTripDay,
-  type DayMode,
-  type DayTravelMode,
   type TripDaySettings,
 } from '@/lib/queries/trips';
 import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
 import { useMovePlanToIdeas } from '@/lib/queries/ideas';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
-import { planDayRoute, travelByPlan } from '@/lib/dayRoute';
-import { useDayRoute } from '@/lib/queries/directions';
+import { useDaySchedule } from '@/lib/queries/daySchedule';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
-import { computeSchedule, orderByDistance, type ScheduledTime } from '@/lib/schedule';
+import { orderByDistance } from '@/lib/schedule';
 import { DayModeControls } from '@/components/trip/DayModeControls';
 
 export default function DayDetailScreen() {
@@ -118,17 +115,8 @@ export default function DayDetailScreen() {
 
   // Day type and time flow (#72)
   const updateDay = useUpdateTripDay(id);
-  const mode: DayMode = (day?.mode as DayMode | undefined) ?? 'planned';
-  const travelMode: DayTravelMode = (day?.travel_mode as DayTravelMode | undefined) ?? 'walking';
   // Transport plans with a route split the day at their trip leg (#104).
-  const routePlan = planDayRoute(items);
-  const dayRoute = useDayRoute(travelMode, routePlan, mode === 'planned');
-  const schedule = new Map<string, ScheduledTime>();
-  if (day && mode === 'planned') {
-    const travel = travelByPlan(routePlan, dayRoute.routes, items.length);
-    const times = computeSchedule(items, { dayDate: day.day_date, startTime: day.start_time, travel });
-    items.forEach((item, index) => schedule.set(item.id, times[index]));
-  }
+  const { mode, travelMode, routePlan, dayRoute, schedule } = useDaySchedule(day, items);
   let routeNote: string | null = null;
   if (dayRoute.tooMany) routeNote = t('day.routeTooManyStops');
   else if (dayRoute.canRoute && dayRoute.isError) routeNote = t('day.routeError');
