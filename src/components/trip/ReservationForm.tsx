@@ -36,7 +36,7 @@ const SUBTYPES: Record<ReservationCategory, readonly ItemType[]> = {
 /** Labels of the two time fields per kind. */
 const TIME_LABELS: Record<ReservationCategory, [TranslationKey, TranslationKey]> = {
   transport: ['reservations.departureTime', 'reservations.arrivalTime'],
-  stay: ['item.fields.checkIn', 'item.fields.checkOut'],
+  stay: ['reservations.checkInTime', 'reservations.checkOutTime'],
   food: ['reservations.time', 'item.endTime'],
   event: ['item.startTime', 'item.endTime'],
 };
