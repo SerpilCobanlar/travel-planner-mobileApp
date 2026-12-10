@@ -8,6 +8,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDayDate, formatTime } from '@/lib/date';
 import { StayLines } from '@/components/trip/StayLines';
 import type { DayStays } from '@/lib/reservations';
+import { WeatherBadge } from '@/components/trip/Weather';
+import type { DayWeather } from '@/lib/weather';
 
 type TripDay = Database['public']['Tables']['trip_days']['Row'];
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
@@ -18,9 +20,11 @@ interface TripDayCardProps {
   onPress?: () => void;
   /** Stays on this day; the card shows "Tonight: X" (#76). */
   stays?: DayStays;
+  /** Forecast when the day is within ~16 days (#78); nothing otherwise. */
+  weather?: DayWeather;
 }
 
-export default function TripDayCard({ day, items = [], onPress, stays }: TripDayCardProps) {
+export default function TripDayCard({ day, items = [], onPress, stays, weather }: TripDayCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -30,9 +34,12 @@ export default function TripDayCard({ day, items = [], onPress, stays }: TripDay
         <ThemedText style={styles.title} type="subtitle">
           {t('trip.day')} {day.day_number}
         </ThemedText>
-        <ThemedText style={styles.date} type="default" themeColor="textSecondary">
-          {formatDayDate(day.day_date)}
-        </ThemedText>
+        <View style={styles.headerRight}>
+          {weather ? <WeatherBadge weather={weather} /> : null}
+          <ThemedText style={styles.date} type="default" themeColor="textSecondary">
+            {formatDayDate(day.day_date)}
+          </ThemedText>
+        </View>
       </View>
       
       {/* List and free days say so (#72); planned is the usual kind, so it shows nothing. */}
@@ -116,11 +123,16 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     marginBottom: 8,
   },
   title: {
     fontSize: 18,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   modeBadge: {
     alignSelf: 'flex-start',

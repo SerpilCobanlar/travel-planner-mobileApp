@@ -10,6 +10,7 @@ import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useAuth } from '@/context/AuthContext';
 import { formatDayRange } from '@/lib/date';
 import { useMyTripRole, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
+import { useTripWeather } from '@/lib/queries/weather';
 import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
@@ -48,6 +49,7 @@ export default function TripDetailScreen() {
   const days = daysQuery.data ?? [];
   const allItems = itemsQuery.data ?? [];
   const role = roleQuery.data ?? null;
+  const weather = useTripWeather(trip, days, allItems);
   const canEdit = role === 'owner' || role === 'editor';
   const loading = tripQuery.isPending || daysQuery.isPending;
   const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('trip.fetchError') : null;
@@ -136,6 +138,7 @@ export default function TripDetailScreen() {
           day={item}
           items={allItems.filter((i) => i.trip_day_id === item.id && !isStay(i))}
           stays={stays.get(item.id)}
+          weather={weather.get(item.id)}
           onPress={() => router.push(`/trips/${id}/days/${item.id}`)}
         />
       )}

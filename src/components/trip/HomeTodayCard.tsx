@@ -9,7 +9,9 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { useTheme } from '@/hooks/use-theme';
 import { useDaySchedule } from '@/lib/queries/daySchedule';
-import { useTripDays, useTripItems } from '@/lib/queries/trips';
+import { useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
+import { useTripWeather } from '@/lib/queries/weather';
+import { WeatherBadge } from '@/components/trip/Weather';
 import { isStay, staysByDay } from '@/lib/reservations';
 import { findToday, nowAndNext } from '@/lib/today';
 import { useTranslation } from '@/localization';
@@ -24,6 +26,7 @@ export function HomeTodayCard({ tripId, title, caption }: { tripId: string; titl
   const { t } = useTranslation();
   const router = useRouter();
   const { location } = useMyLocation();
+  const tripQuery = useTrip(tripId);
   const daysQuery = useTripDays(tripId);
   const itemsQuery = useTripItems(tripId);
 
@@ -35,6 +38,7 @@ export function HomeTodayCard({ tripId, title, caption }: { tripId: string; titl
   const stays = day ? staysByDay(allItems, days).get(day.id) : undefined;
   const { current, next } = mode === 'planned' ? nowAndNext(items, schedule) : { current: null, next: null };
   const focus = current ?? next;
+  const weather = useTripWeather(tripQuery.data, days, allItems).get(day?.id ?? '');
 
   const openToday = () => router.push(`/trips/${tripId}/today`);
 
@@ -50,14 +54,17 @@ export function HomeTodayCard({ tripId, title, caption }: { tripId: string; titl
       ]}
     >
       <View style={styles.header}>
-        <IconSymbol name="sun.max.fill" size={20} color={theme.accent} />
+        <IconSymbol name="calendar.today" size={20} color={theme.accent} filled />
         <View style={styles.headerText}>
           <ThemedText type="smallBold" numberOfLines={1}>
             {t('today.title')} · {title}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {caption}
-          </ThemedText>
+          <View style={styles.captionRow}>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.shrink}>
+              {caption}
+            </ThemedText>
+            {weather ? <WeatherBadge weather={weather} /> : null}
+          </View>
         </View>
         <ThemedText type="smallBold" style={{ color: theme.primary }}>
           {t('today.open')}
@@ -101,6 +108,15 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+  },
+  captionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
+  shrink: {
+    flexShrink: 1,
   },
   pressed: {
     opacity: 0.8,
