@@ -56,6 +56,12 @@ const TABLES: { table: string; cachedIds: (client: QueryClient, tripId: string) 
     table: 'trip_item_secrets',
     cachedIds: () => [],
   },
+  {
+    // #79: the shared list.
+    table: 'trip_checklist_items',
+    cachedIds: (client, tripId) =>
+      (client.getQueryData<{ id: string }[]>(['trip', tripId, 'checklist']) ?? []).map((i) => i.id),
+  },
 ];
 
 let pauseCount = 0;

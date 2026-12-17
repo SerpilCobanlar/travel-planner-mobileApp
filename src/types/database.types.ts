@@ -168,6 +168,80 @@ export type Database = {
           },
         ]
       }
+      trip_checklist_items: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          created_by: string | null
+          done_by: string | null
+          id: string
+          is_done: boolean
+          is_private: boolean
+          kind: string
+          sort_order: number
+          text: string
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_by?: string | null
+          id?: string
+          is_done?: boolean
+          is_private?: boolean
+          kind: string
+          sort_order?: number
+          text: string
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_by?: string | null
+          id?: string
+          is_done?: boolean
+          is_private?: boolean
+          kind?: string
+          sort_order?: number
+          text?: string
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_checklist_items_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_checklist_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_checklist_items_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_checklist_items_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_days: {
         Row: {
           created_at: string
