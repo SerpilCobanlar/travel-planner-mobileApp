@@ -14,8 +14,8 @@ import { useTripWeather } from '@/lib/queries/weather';
 import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
-import { ComingSoonPanel } from '@/components/trip/ComingSoonPanel';
 import { IdeasPanel } from '@/components/trip/IdeasPanel';
+import { ChecklistPanel } from '@/components/trip/ChecklistPanel';
 import { ReservationsPanel } from '@/components/trip/ReservationsPanel';
 import { TripMapPanel } from '@/components/trip/TripMapPanel';
 import { isStay, staysByDay } from '@/lib/reservations';
@@ -173,7 +173,8 @@ export default function TripDetailScreen() {
       case 'reservations':
         return <ReservationsPanel tripId={id} days={days} items={allItems} canEdit={canEdit} />;
       case 'list':
-        return <ComingSoonPanel icon="checklist" title={t('tripTabs.listTitle')} text={t('tripTabs.listText')} />;
+        // Members only (the tab is hidden from visitors of a public trip).
+        return <ChecklistPanel tripId={id} canEdit={canEdit} userId={user?.id} />;
     }
   };
 
