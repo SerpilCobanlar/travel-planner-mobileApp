@@ -28,18 +28,20 @@ export function sortChecklist(items: ChecklistItem[]): ChecklistItem[] {
   );
 }
 
+export async function fetchChecklist(tripId: string): Promise<ChecklistItem[]> {
+  const { data, error } = await supabase
+    .from('trip_checklist_items')
+    .select('*')
+    .eq('trip_id', tripId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data;
+}
+
 export function useChecklist(tripId: string | undefined) {
   return useQuery({
     queryKey: checklistKey(tripId ?? ''),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('trip_checklist_items')
-        .select('*')
-        .eq('trip_id', tripId!)
-        .order('created_at', { ascending: true });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => fetchChecklist(tripId!),
     enabled: !!tripId,
   });
 }

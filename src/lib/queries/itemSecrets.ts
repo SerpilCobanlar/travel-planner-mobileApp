@@ -20,16 +20,25 @@ function toFields(value: Json): ItemFieldValues {
   ) as ItemFieldValues;
 }
 
+type SecretRow = { item_id: string; fields: Json };
+
+/** The trip's secret rows. Plain JSON, so the cache can be kept on the device (#83). */
+export async function fetchTripItemSecrets(tripId: string): Promise<SecretRow[]> {
+  const { data, error } = await supabase.from('trip_item_secrets').select('item_id, fields').eq('trip_id', tripId);
+  if (error) throw error;
+  return data ?? [];
+}
+
+const toSecretMap = (rows: SecretRow[]) => new Map(rows.map((row) => [row.item_id, toFields(row.fields)]));
+
 /** Item id → its secret fields. Only for members; visitors get nothing (RLS). */
 export function useTripItemSecrets(tripId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: itemSecretKeys.trip(tripId ?? ''),
     enabled: !!tripId && enabled,
-    queryFn: async (): Promise<Map<string, ItemFieldValues>> => {
-      const { data, error } = await supabase.from('trip_item_secrets').select('item_id, fields').eq('trip_id', tripId!);
-      if (error) throw error;
-      return new Map((data ?? []).map((row) => [row.item_id, toFields(row.fields)]));
-    },
+    queryFn: () => fetchTripItemSecrets(tripId!),
+    // The Map is built from the cached rows, so the cache itself stays JSON.
+    select: toSecretMap,
   });
 }
 

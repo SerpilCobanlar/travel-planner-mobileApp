@@ -20,6 +20,7 @@ import { TripListItem, useProfileUsername, useTrips } from '@/lib/queries/trips'
 import { memberErrorKey, useReceivedInvitations, useRespondToInvitation } from '@/lib/queries/members';
 import { tripTiming } from '@/lib/date';
 import type { ReceivedInvitation } from '@/lib/tripInvitations';
+import { onlineManager } from '@tanstack/react-query';
 
 type Section = { key: 'ongoing' | 'upcoming' | 'past'; title: TranslationKey; data: TripListItem[] };
 
@@ -43,7 +44,8 @@ export default function HomeScreen() {
 
   const tripsQuery = useTrips('mine', user?.id);
   const loading = tripsQuery.isPending;
-  const error = tripsQuery.error ? tripsQuery.error.message : null;
+  // With trips on screen (e.g. the copy kept offline, #83), a failed refresh shows no error.
+  const error = tripsQuery.error && !tripsQuery.data ? tripsQuery.error.message : null;
   useRefreshOnFocus(tripsQuery.refetch);
 
   // Trip invitations waiting for my answer (#58), shown above the trips.
@@ -54,9 +56,19 @@ export default function HomeScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
+    // Android's spinner stops only after `refreshing` goes true and back to
+    // false, so it is set even when there's nothing to do.
     setRefreshing(true);
-    await Promise.all([tripsQuery.refetch(), invitationsQuery.refetch()]);
-    setRefreshing(false);
+    try {
+      if (onlineManager.isOnline()) {
+        await Promise.all([tripsQuery.refetch(), invitationsQuery.refetch()]);
+      } else {
+        // Offline (#83) a refetch would wait for the network; just end the pull.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const sections = useMemo<Section[]>(() => {

@@ -2,8 +2,11 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, ThemeProvider, Stack, useNavigationContainerRef } from 'expo-router';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { queryClient } from '@/lib/queries/client';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { clearPersistedCache, persistOptions, queryClient } from '@/lib/queries/client';
+import { clearOfflineAttachments } from '@/lib/offlineFiles';
+import { resetOfflinePrefetch, useOfflinePrefetch } from '@/lib/offlinePrefetch';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
@@ -47,11 +50,21 @@ function RootLayoutNav() {
   });
   useEmailLanguageSync(session, isReady ? language : null);
 
-  // Never show one account's cached trips to the next account.
+  // Never show one account's cached trips to the next account. Once we know
+  // nobody is signed in, the copy kept for offline reading (#83) goes too:
+  // the cache on the phone and the downloaded attachments.
   useEffect(() => {
-    if (!userId) queryClient.clear();
+    if (!isLoading && !userId) {
+      queryClient.clear();
+      void clearPersistedCache();
+      clearOfflineAttachments();
+      resetOfflinePrefetch();
+    }
     setSentryUser(userId);
-  }, [userId]);
+  }, [userId, isLoading]);
+
+  // Upcoming trips are loaded ahead for offline reading (#83).
+  useOfflinePrefetch(userId);
 
   // Keep the native splash up until Nunito is ready (#67); if loading fails,
   // carry on with the system font rather than blocking the app.
@@ -107,6 +120,7 @@ function RootLayoutNav() {
         {/* Opened from the password reset email; must work signed in or out (#52). */}
         <Stack.Screen name="reset-password" />
       </Stack>
+      <OfflineBanner />
       <DialogHost />
     </ThemeProvider>
   );
@@ -121,13 +135,14 @@ function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <QueryClientProvider client={queryClient}>
+      {/* The cache is restored from the phone first, so the app opens offline (#83). */}
+      <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
         <PreferencesProvider>
           <AuthProvider>
             <RootLayoutNav />
           </AuthProvider>
         </PreferencesProvider>
-      </QueryClientProvider>
+      </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );
 }

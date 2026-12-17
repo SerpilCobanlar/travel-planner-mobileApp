@@ -43,7 +43,7 @@ export class NoRowsAffectedError extends Error {
 /** A trip row plus its owner's username (for "@owner" on shared/public trip cards). */
 export type TripListItem = Trip & { ownerUsername: string | null };
 
-async function fetchTrips(kind: TripListKind, userId: string | undefined): Promise<TripListItem[]> {
+export async function fetchTrips(kind: TripListKind, userId: string | undefined): Promise<TripListItem[]> {
   const ownerSelect = 'owner:profiles!trips_owner_id_fkey(username)';
 
   if (kind === 'mine') {
@@ -69,13 +69,13 @@ async function fetchTrips(kind: TripListKind, userId: string | undefined): Promi
   return (data ?? []).map(({ owner, ...trip }) => ({ ...trip, ownerUsername: owner?.username ?? null }));
 }
 
-async function fetchTrip(tripId: string): Promise<Trip> {
+export async function fetchTrip(tripId: string): Promise<Trip> {
   const { data, error } = await supabase.from('trips').select('*').eq('id', tripId).single();
   if (error) throw error;
   return data;
 }
 
-async function fetchTripDays(tripId: string): Promise<TripDay[]> {
+export async function fetchTripDays(tripId: string): Promise<TripDay[]> {
   const { data, error } = await supabase
     .from('trip_days')
     .select('*')
@@ -86,7 +86,7 @@ async function fetchTripDays(tripId: string): Promise<TripDay[]> {
 }
 
 /** All plans of a trip in day order (see `planOrder.ts`, #15). Screens filter by day. */
-async function fetchTripItems(tripId: string): Promise<TripItem[]> {
+export async function fetchTripItems(tripId: string): Promise<TripItem[]> {
   const { data, error } = await supabase
     .from('trip_items')
     .select('*')

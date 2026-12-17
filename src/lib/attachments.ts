@@ -14,6 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { supabase } from '@/lib/supabaseClient';
 import type { CoverValue, TripCover } from '@/lib/tripCover';
+import { fileExtension, localAttachmentUri } from '@/lib/offlineFiles';
 import type { Database } from '@/types/database.types';
 
 export type Attachment = Database['public']['Tables']['trip_attachments']['Row'];
@@ -190,12 +191,16 @@ export async function signedUrl(path: string): Promise<string> {
  */
 export async function openFileExternally(attachment: Attachment): Promise<void> {
   try {
-    const url = await signedUrl(attachment.storage_path);
-    const target = new File(Paths.cache, `${attachment.id}.${EXTENSIONS[attachment.mime_type] ?? 'bin'}`);
-    if (target.exists) target.delete();
-    const file = await File.downloadFileAsync(url, target);
+    // A copy kept for offline reading (#83) opens without internet.
+    let uri = localAttachmentUri(attachment);
+    if (!uri) {
+      const url = await signedUrl(attachment.storage_path);
+      const target = new File(Paths.cache, `${attachment.id}.${fileExtension(attachment.mime_type)}`);
+      if (target.exists) target.delete();
+      uri = (await File.downloadFileAsync(url, target)).uri;
+    }
     if (!(await Sharing.isAvailableAsync())) throw new AttachmentError('open_failed');
-    await Sharing.shareAsync(file.uri, { mimeType: attachment.mime_type, dialogTitle: attachment.file_name });
+    await Sharing.shareAsync(uri, { mimeType: attachment.mime_type, dialogTitle: attachment.file_name });
   } catch (err) {
     if (err instanceof AttachmentError) throw err;
     console.error('ATTACHMENT_OPEN_ERROR', err);

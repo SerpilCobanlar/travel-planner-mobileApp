@@ -22,6 +22,7 @@ import { isStay, staysByDay } from '@/lib/reservations';
 import { TripCoverImage } from '@/components/trip/TripCoverImage';
 import { TripTimingBadge } from '@/components/trip/TripTimingBadge';
 import { parseCover } from '@/lib/tripCover';
+import { useIsOnline } from '@/lib/network';
 
 // Members open from the header instead of a tab: they're needed less often.
 type TripTab = 'plan' | 'map' | 'ideas' | 'reservations' | 'list';
@@ -50,9 +51,15 @@ export default function TripDetailScreen() {
   const allItems = itemsQuery.data ?? [];
   const role = roleQuery.data ?? null;
   const weather = useTripWeather(trip, days, allItems);
-  const canEdit = role === 'owner' || role === 'editor';
+  // Offline (#83) the screens show the copy on the phone and can't change anything.
+  const online = useIsOnline();
+  const canEdit = online && (role === 'owner' || role === 'editor');
   const loading = tripQuery.isPending || daysQuery.isPending;
-  const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('trip.fetchError') : null;
+  // Data on screen (e.g. the copy kept offline, #83) wins over a failed refresh.
+  const error =
+    (tripQuery.error && !tripQuery.data) || (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data)
+      ? t('trip.fetchError')
+      : null;
 
   useRefreshOnFocus(() => Promise.all([tripQuery.refetch(), daysQuery.refetch(), itemsQuery.refetch()]));
   // Other members' changes show up live (#69). This screen stays mounted under
@@ -106,7 +113,14 @@ export default function TripDetailScreen() {
       <Screen safeArea="bottom">
         <Stack.Screen options={{ title: t('trip.details') }} />
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.primary} />
+          {online ? (
+            <ActivityIndicator size="large" color={theme.primary} />
+          ) : (
+            // Not kept on the phone (#83): it would wait for the network forever.
+            <ThemedText themeColor="textSecondary" style={styles.errorText}>
+              {t('offline.tripNotSaved')}
+            </ThemedText>
+          )}
         </View>
       </Screen>
     );
