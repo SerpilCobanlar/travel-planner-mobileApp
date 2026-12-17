@@ -447,6 +447,10 @@ export const dictionaries = {
       openError: "Google Maps açılamadı.",
       empty: "Bu gezide henüz konumu olan plan ya da fikir yok. Plan veya fikir eklerken haritadan konum seçince burada görünür.",
     },
+    offline: {
+      banner: "Çevrimdışısın",
+      tripNotSaved: "Bu gezi telefonda kayıtlı değil, internet gelince açılır.",
+    },
     checklist: {
       sections: {
         packing: "Valiz",
@@ -1113,6 +1117,10 @@ export const dictionaries = {
       routeTooLong: "Google Maps can open up to {max} stops in order.",
       openError: "Couldn't open Google Maps.",
       empty: "This trip has no plans or ideas with a location yet. Pick a place on the map when adding one and it shows up here.",
+    },
+    offline: {
+      banner: "You're offline",
+      tripNotSaved: "This trip isn't saved on your phone; it opens once you're back online.",
     },
     checklist: {
       sections: {

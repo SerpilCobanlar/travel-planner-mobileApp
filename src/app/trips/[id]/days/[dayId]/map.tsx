@@ -39,7 +39,9 @@ export default function DayMapScreen() {
   const ordered = (day?.mode ?? 'planned') === 'planned';
   const loading = daysQuery.isPending || itemsQuery.isPending;
   const error =
-    daysQuery.error || itemsQuery.error || (!loading && !dayBelongsToTrip) ? t('trip.fetchError') : null;
+    (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data) || (!loading && !dayBelongsToTrip)
+      ? t('trip.fetchError')
+      : null;
 
   // Plans of this day that have a location, in plan order
   const items = useMemo(

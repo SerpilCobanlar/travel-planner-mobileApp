@@ -41,6 +41,7 @@ import { WeatherCard } from '@/components/trip/Weather';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
 import { orderByDistance } from '@/lib/schedule';
 import { DayModeControls } from '@/components/trip/DayModeControls';
+import { useIsOnline } from '@/lib/network';
 
 export default function DayDetailScreen() {
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
@@ -109,9 +110,15 @@ export default function DayDetailScreen() {
   // Stays aren't in the day's flow; they show as check-in / tonight / check-out lines (#76).
   const items = (itemsQuery.data ?? []).filter((i) => i.trip_day_id === dayId && !isStay(i));
   const dayStays = staysByDay(itemsQuery.data ?? [], days).get(dayId);
-  const canEdit = roleQuery.data === 'owner' || roleQuery.data === 'editor';
+  // Offline (#83) the screens show the copy on the phone and can't change anything.
+  const online = useIsOnline();
+  const canEdit = online && (roleQuery.data === 'owner' || roleQuery.data === 'editor');
   const loading = tripQuery.isPending || daysQuery.isPending || itemsQuery.isPending;
-  const error = tripQuery.error || daysQuery.error || itemsQuery.error ? t('item.fetchError') : null;
+  // Data on screen (e.g. the copy kept offline, #83) wins over a failed refresh.
+  const error =
+    (tripQuery.error && !tripQuery.data) || (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data)
+      ? t('item.fetchError')
+      : null;
 
   useRefreshOnFocus(() => Promise.all([daysQuery.refetch(), itemsQuery.refetch()]));
 

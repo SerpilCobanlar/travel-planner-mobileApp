@@ -41,6 +41,7 @@ const MAPPING = {
   'mappin': 'location',
   'plus': 'add',
   'lock': 'lock-closed',
+  'cloud.offline': 'cloud-offline',
   'magnifyingglass': 'search',
   'line.3.horizontal': 'reorder-three',
   'calendar.day.timeline.left': 'calendar-clear',

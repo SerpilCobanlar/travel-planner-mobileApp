@@ -33,6 +33,7 @@ import { isStay, staysByDay } from '@/lib/reservations';
 import type { ScheduledTime } from '@/lib/schedule';
 import { distanceMeters, findToday, nowAndNext, planDestination } from '@/lib/today';
 import { useTranslation } from '@/localization';
+import { useIsOnline } from '@/lib/network';
 
 const MINUTE = 60_000;
 
@@ -115,7 +116,9 @@ export default function TodayScreen() {
   const { mode, travelMode, schedule } = useDaySchedule(day, items);
   const todayWeather = useTripWeather(trip, days, allItems).get(day?.id ?? '');
   const stays = day ? staysByDay(allItems, days).get(day.id) : undefined;
-  const canEdit = roleQuery.data === 'owner' || roleQuery.data === 'editor';
+  // Offline (#83) the screens show the copy on the phone and can't change anything.
+  const online = useIsOnline();
+  const canEdit = online && (roleQuery.data === 'owner' || roleQuery.data === 'editor');
   const loading = tripQuery.isPending || daysQuery.isPending || itemsQuery.isPending;
 
   if (loading || !trip) {

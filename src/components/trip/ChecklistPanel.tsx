@@ -31,6 +31,7 @@ import {
 } from '@/lib/queries/checklist';
 import { useTripMembers } from '@/lib/queries/members';
 import { NoRowsAffectedError } from '@/lib/queries/trips';
+import { useIsOnline } from '@/lib/network';
 
 const SECTIONS: ChecklistKind[] = ['packing', 'todo'];
 
@@ -63,7 +64,10 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
   const showError = (err: Error, fallback: TranslationKey) =>
     showDialog(t('auth.error'), err instanceof NoRowsAffectedError ? t('common.noPermission') : t(fallback));
 
-  const canChange = (item: ChecklistItem) => (item.is_private ? item.created_by === userId : canEdit);
+  // Offline (#83) the list is read-only; canEdit is already off then, and this
+  // covers personal items too.
+  const online = useIsOnline();
+  const canChange = (item: ChecklistItem) => online && (item.is_private ? item.created_by === userId : canEdit);
 
   // While an item is being edited, touching another row only ends the edit.
   const endEditFirst = () => {
@@ -302,38 +306,40 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
 
         {sectionItems.map(renderItem)}
 
-        <View style={[styles.addRow, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-          <Pressable
-            onPress={() => canEdit && setPrivateNew((p) => ({ ...p, [kind]: !p[kind] }))}
-            disabled={!canEdit}
-            hitSlop={8}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: isPrivate, disabled: !canEdit }}
-            accessibilityLabel={t('checklist.personal')}
-          >
-            <IconSymbol name="lock" size={18} color={isPrivate ? theme.primary : theme.border} filled={isPrivate} />
-          </Pressable>
-          <RNTextInput
-            value={drafts[kind]}
-            onChangeText={(text) => setDrafts((d) => ({ ...d, [kind]: text }))}
-            onSubmitEditing={() => submit(kind)}
-            placeholder={t(`checklist.addPlaceholder.${kind}` as TranslationKey)}
-            placeholderTextColor={theme.textSecondary}
-            maxLength={CHECKLIST_TEXT_MAX}
-            returnKeyType="done"
-            style={[styles.addInput, { color: theme.text }]}
-          />
-          <Pressable
-            onPress={() => submit(kind)}
-            disabled={!drafts[kind].trim()}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('checklist.add')}
-          >
-            <IconSymbol name="plus" size={22} color={drafts[kind].trim() ? theme.primary : theme.border} />
-          </Pressable>
-        </View>
-        {isPrivate && (
+        {online && (
+          <View style={[styles.addRow, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+            <Pressable
+              onPress={() => canEdit && setPrivateNew((p) => ({ ...p, [kind]: !p[kind] }))}
+              disabled={!canEdit}
+              hitSlop={8}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: isPrivate, disabled: !canEdit }}
+              accessibilityLabel={t('checklist.personal')}
+            >
+              <IconSymbol name="lock" size={18} color={isPrivate ? theme.primary : theme.border} filled={isPrivate} />
+            </Pressable>
+            <RNTextInput
+              value={drafts[kind]}
+              onChangeText={(text) => setDrafts((d) => ({ ...d, [kind]: text }))}
+              onSubmitEditing={() => submit(kind)}
+              placeholder={t(`checklist.addPlaceholder.${kind}` as TranslationKey)}
+              placeholderTextColor={theme.textSecondary}
+              maxLength={CHECKLIST_TEXT_MAX}
+              returnKeyType="done"
+              style={[styles.addInput, { color: theme.text }]}
+            />
+            <Pressable
+              onPress={() => submit(kind)}
+              disabled={!drafts[kind].trim()}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('checklist.add')}
+            >
+              <IconSymbol name="plus" size={22} color={drafts[kind].trim() ? theme.primary : theme.border} />
+            </Pressable>
+          </View>
+        )}
+        {online && isPrivate && (
           <ThemedText type="small" themeColor="textSecondary" style={styles.privateHint}>
             {canEdit ? t('checklist.privateOn') : t('checklist.viewerHint')}
           </ThemedText>

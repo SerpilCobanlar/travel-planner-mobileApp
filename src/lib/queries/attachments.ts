@@ -12,20 +12,22 @@ export const attachmentKeys = {
 };
 
 /** Files attached to the trip's plans (not the cover), oldest first. */
+export async function fetchTripAttachments(tripId: string): Promise<Attachment[]> {
+  const { data, error } = await supabase
+    .from('trip_attachments')
+    .select('*')
+    .eq('trip_id', tripId)
+    .eq('kind', 'item')
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
 export function useTripAttachments(tripId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: attachmentKeys.trip(tripId ?? ''),
     enabled: !!tripId && enabled,
-    queryFn: async (): Promise<Attachment[]> => {
-      const { data, error } = await supabase
-        .from('trip_attachments')
-        .select('*')
-        .eq('trip_id', tripId!)
-        .eq('kind', 'item')
-        .order('created_at', { ascending: true });
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () => fetchTripAttachments(tripId!),
   });
 }
 

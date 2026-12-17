@@ -19,6 +19,7 @@ import {
   type LocalFile,
 } from '@/lib/attachments';
 import { useDeleteAttachment, useSignedUrl, useUploadItemAttachment } from '@/lib/queries/attachments';
+import { localAttachmentUri } from '@/lib/offlineFiles';
 import { useTranslation, type TranslationKey } from '@/localization';
 
 type T = (key: TranslationKey) => string;
@@ -56,7 +57,10 @@ function chooseFile(t: T, onPicked: (file: LocalFile) => unknown) {
 /** Full-screen photo with a close button (#75). */
 function ImageViewer({ attachment, onClose }: { attachment: Attachment | null; onClose: () => void }) {
   const insets = useSafeAreaInsets();
-  const { data: url, isError } = useSignedUrl(attachment?.storage_path);
+  // The copy kept for offline reading (#83) shows without internet.
+  const localUri = attachment ? localAttachmentUri(attachment) : null;
+  const { data: signed, isError } = useSignedUrl(localUri ? null : attachment?.storage_path);
+  const url = localUri ?? signed;
   const { t } = useTranslation();
 
   return (
