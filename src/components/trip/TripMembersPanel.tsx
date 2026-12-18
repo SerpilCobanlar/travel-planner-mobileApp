@@ -9,7 +9,8 @@ import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/context/AuthContext';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
-import { useMyTripRole } from '@/lib/queries/trips';
+import { useMyTripRole, useTrip } from '@/lib/queries/trips';
+import { InviteLinksSection } from '@/components/trip/InviteLinksSection';
 import {
   memberErrorKey,
   useLeaveTrip,
@@ -39,6 +40,7 @@ export function TripMembersPanel({ tripId: id }: { tripId: string }) {
   const updateRole = useUpdateTripMemberRole(id);
   const removeMember = useRemoveTripMember(id);
   const leaveTrip = useLeaveTrip(id);
+  const trip = useTrip(id).data;
   const isOwner = roleQuery.data === 'owner';
   // The owner can't leave (protect_trip_owner trigger).
   const canLeave = roleQuery.data === 'editor' || roleQuery.data === 'viewer';
@@ -244,6 +246,7 @@ export function TripMembersPanel({ tripId: id }: { tripId: string }) {
               style={styles.footerButton}
             />
           )}
+          {isOwner && trip ? <InviteLinksSection tripId={id} tripTitle={trip.title} members={members} /> : null}
           {canLeave && (
             <Button
               title={leaveTrip.isPending ? t('common.loading') : t('members.leave')}

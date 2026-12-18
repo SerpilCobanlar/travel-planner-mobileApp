@@ -1,5 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { CalendarExportSheet } from '@/components/trip/CalendarExportSheet';
+import { reservationEvents } from '@/lib/calendarExport';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { AttachmentList, AttachmentSection } from '@/components/trip/AttachmentList';
@@ -24,6 +26,7 @@ export default function EditReservationScreen() {
   const theme = useTheme();
   const invalidateTrip = useInvalidateTrip();
   const deleteItem = useDeleteTripItem(id);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const tripQuery = useTrip(id);
   const daysQuery = useTripDays(id);
@@ -101,15 +104,30 @@ export default function EditReservationScreen() {
             </AttachmentSection>
           }
           footer={
-            <Button
-              title={t('reservations.delete')}
-              onPress={handleDelete}
-              disabled={deleteItem.isPending}
-              variant="ghost"
-              icon="trash"
-              style={styles.delete}
-              textStyle={{ color: theme.error }}
-            />
+            <>
+              <Button
+                title={t('calendar.add')}
+                icon="calendar"
+                variant="outline"
+                onPress={() => setCalendarOpen(true)}
+                style={styles.delete}
+              />
+              <CalendarExportSheet
+                visible={calendarOpen}
+                onClose={() => setCalendarOpen(false)}
+                events={item && day ? reservationEvents(item, day, t) : []}
+                summary={t('calendar.summaryOne')}
+              />
+              <Button
+                title={t('reservations.delete')}
+                onPress={handleDelete}
+                disabled={deleteItem.isPending}
+                variant="ghost"
+                icon="trash"
+                style={styles.delete}
+                textStyle={{ color: theme.error }}
+              />
+            </>
           }
         />
       ) : (

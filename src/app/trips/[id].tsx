@@ -11,6 +11,8 @@ import { useAuth } from '@/context/AuthContext';
 import { formatDayRange } from '@/lib/date';
 import { useMyTripRole, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
 import { useTripWeather } from '@/lib/queries/weather';
+import { ShareSheet } from '@/components/trip/ShareSheet';
+import { shareOutline } from '@/lib/tripShare';
 import { useTripRealtime } from '@/lib/queries/tripRealtime';
 import TripDayCard from '@/components/TripDayCard';
 import { TripTabBar, type TripTabItem } from '@/components/trip/TripTabBar';
@@ -50,6 +52,8 @@ export default function TripDetailScreen() {
   const days = daysQuery.data ?? [];
   const allItems = itemsQuery.data ?? [];
   const role = roleQuery.data ?? null;
+  // Share the trip as text or PDF (#81).
+  const [shareOpen, setShareOpen] = React.useState(false);
   const weather = useTripWeather(trip, days, allItems);
   // Offline (#83) the screens show the copy on the phone and can't change anything.
   const online = useIsOnline();
@@ -84,6 +88,15 @@ export default function TripDetailScreen() {
     role !== null
       ? () => (
           <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => setShareOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('share.title')}
+              hitSlop={8}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <IconSymbol name="share" size={22} color={theme.primary} />
+            </Pressable>
             <Pressable
               onPress={() => router.push(`/trips/${id}/members`)}
               accessibilityRole="button"
@@ -195,6 +208,12 @@ export default function TripDetailScreen() {
   return (
     <Screen safeArea="bottom" padded={false}>
       <Stack.Screen options={{ title: trip.title || t('trip.details'), headerRight }} />
+      <ShareSheet
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        outline={shareOpen ? shareOutline(trip, days, allItems, t) : null}
+        hint={t('share.tripHint')}
+      />
 
       {/* Cover header (#70): destination, dates, countdown and visibility. */}
       <TripCoverImage cover={parseCover(trip.cover)} seed={trip.id} credit style={styles.cover}>

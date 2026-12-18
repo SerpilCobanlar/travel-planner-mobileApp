@@ -4,8 +4,8 @@
   --text: #0f172a;
   --muted: #475569;
   --border: #e2e8f0;
-  --brand: #2567de;
-  --brand-soft: #e8effc;
+  --brand: #ee6a2c;
+  --brand-soft: #fdebe1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -15,8 +15,8 @@
     --text: #e2e8f0;
     --muted: #94a3b8;
     --border: #1e293b;
-    --brand: #6b9cf5;
-    --brand-soft: #16233f;
+    --brand: #ff8a4f;
+    --brand-soft: #3a2418;
   }
 }
 
@@ -32,7 +32,7 @@ body {
 }
 
 header {
-  background: #2567de;
+  background: #ee6a2c;
   color: #fff;
 }
 
@@ -152,7 +152,7 @@ td {
 
 .button {
   display: inline-block;
-  background: #2567de;
+  background: #ee6a2c;
   color: #fff;
   text-decoration: none;
   padding: 10px 18px;

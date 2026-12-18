@@ -23,6 +23,8 @@ export interface TripMember {
   username: string;
   avatarUrl: string | null;
   joinedAt: string;
+  /** The invite link they joined through (#82), while it exists. */
+  inviteLinkId: string | null;
 }
 
 export interface ProfileSummary {
@@ -84,7 +86,7 @@ function normalizeUsername(username: string): string {
 export async function listTripMembers(tripId: string): Promise<TripMember[]> {
   const { data, error } = await supabase
     .from('trip_members')
-    .select('user_id, role, created_at, profiles(username, avatar_url)')
+    .select('user_id, role, created_at, invite_link_id, profiles(username, avatar_url)')
     .eq('trip_id', tripId)
     .order('created_at', { ascending: true });
 
@@ -96,6 +98,7 @@ export async function listTripMembers(tripId: string): Promise<TripMember[]> {
     username: row.profiles?.username ?? '',
     avatarUrl: row.profiles?.avatar_url ?? null,
     joinedAt: row.created_at,
+    inviteLinkId: row.invite_link_id,
   }));
 
   return members.sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner'));
