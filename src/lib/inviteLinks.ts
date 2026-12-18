@@ -8,7 +8,6 @@
  *   screen opens again after sign-in or sign-up.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { joinPageUrl } from '@/constants/site';
 import { supabase } from '@/lib/supabaseClient';
 import { requireUserId, type AssignableTripRole } from '@/lib/tripMembers';
 
@@ -18,7 +17,6 @@ export type InviteLink = {
   role: AssignableTripRole;
   createdAt: string;
   expiresAt: string;
-  url: string;
 };
 
 export type InviteLinkPreview = {
@@ -70,7 +68,6 @@ export async function listInviteLinks(tripId: string): Promise<InviteLink[]> {
     role: toRole(row.role),
     createdAt: row.created_at,
     expiresAt: row.expires_at,
-    url: joinPageUrl(row.token),
   }));
 }
 
@@ -89,7 +86,6 @@ export async function createInviteLink(tripId: string, role: AssignableTripRole,
     role: toRole(data.role),
     createdAt: data.created_at,
     expiresAt: data.expires_at,
-    url: joinPageUrl(data.token),
   };
 }
 
