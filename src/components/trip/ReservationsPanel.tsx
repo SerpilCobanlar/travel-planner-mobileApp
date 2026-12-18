@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { copyText, systemShowsCopy } from '@/lib/clipboard';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Toast, useToast } from '@/components/ui/Toast';
 import { ThemedText } from '@/components/themed-text';
 import { AttachmentList } from '@/components/trip/AttachmentList';
 import { showDialog } from '@/components/ui/Dialog';
@@ -12,7 +14,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDayDate, formatTimeRange } from '@/lib/date';
 import { useTripAttachments } from '@/lib/queries/attachments';
 import { useTripItemSecrets } from '@/lib/queries/itemSecrets';
-import { useDeleteTripItem, type TripDay, type TripItem } from '@/lib/queries/trips';
+import { useDeleteTripItem, useTrip, type TripDay, type TripItem } from '@/lib/queries/trips';
+import { CalendarExportSheet } from '@/components/trip/CalendarExportSheet';
+import { Button } from '@/components/ui/Button';
+import { tripCalendarEvents } from '@/lib/calendarExport';
 import {
   checkOutDate,
   groupReservations,
@@ -25,14 +30,6 @@ import { readRoute, stopLabel, type Stop } from '@/lib/transportRoute';
 import { readFields, readPlace, type ItemFieldValues } from '@/lib/validation/tripItem';
 import { useTranslation, type TranslationKey } from '@/localization';
 
-/**
- * Copying without a native clipboard module: the share sheet has "Copy"
- * (#76; tap-to-copy comes with the next dev build).
- */
-function shareValue(value: string) {
-  Share.share({ message: value }).catch(() => {});
-}
-
 function ReservationCard({
   entry,
   tripId,
@@ -40,6 +37,7 @@ function ReservationCard({
   secrets,
   onPress,
   onLongPress,
+  onCopy,
   selecting,
   selected,
 }: {
@@ -49,6 +47,8 @@ function ReservationCard({
   /** Members-only fields from trip_item_secrets. */
   secrets: ItemFieldValues | undefined;
   onPress: () => void;
+  /** Tap a detail (PNR, seat…) to copy it. */
+  onCopy: (value: string) => void;
   /** Starts selecting for bulk delete; only for editors. */
   onLongPress?: () => void;
   /** In selection mode a tap selects, so details aren't copied. */
@@ -173,7 +173,7 @@ function ReservationCard({
                 </ThemedText>
                 {COPYABLE_FIELDS.has(field.key) ? (
                   <Pressable
-                    onPress={selecting ? onPress : () => shareValue(value)}
+                    onPress={selecting ? onPress : () => onCopy(value)}
                     hitSlop={6}
                     accessibilityRole="button"
                     accessibilityHint={t('reservations.shareCopy')}
@@ -227,6 +227,16 @@ export function ReservationsPanel({
   const router = useRouter();
   const attachmentsQuery = useTripAttachments(tripId);
   const secretsQuery = useTripItemSecrets(tripId);
+  const { toast, show: showToast } = useToast();
+  const copy = (value: string) =>
+    copyText(value)
+      .then(() => {
+        if (!systemShowsCopy) showToast({ title: t('reservations.copied'), description: value, icon: 'checkmark' });
+      })
+      .catch(() => showDialog(t('auth.error'), t('reservations.copyError')));
+  const trip = useTrip(tripId).data;
+  // Add to calendar (#80): all with the trip, or just the selected ones.
+  const [calendarIds, setCalendarIds] = useState<string[] | 'all' | null>(null);
 
   const deleteItem = useDeleteTripItem(tripId);
   // Long press a card to select reservations and delete them together.
@@ -280,6 +290,19 @@ export function ReservationsPanel({
     );
   };
 
+  const calendarEvents =
+    trip && calendarIds
+      ? tripCalendarEvents(trip, days, items, t, {
+          includeTrip: calendarIds === 'all',
+          itemIds: calendarIds === 'all' ? undefined : calendarIds,
+        })
+      : [];
+  const reservationCount = calendarIds === 'all' ? shownIds.size : (calendarIds?.length ?? 0);
+  const calendarSummary =
+    calendarIds === 'all'
+      ? t('calendar.summaryTrip').replace('{n}', String(reservationCount))
+      : t('calendar.summarySelected').replace('{n}', String(reservationCount));
+
   const open = ({ item, day }: ReservationEntry) =>
     router.push(canEdit ? `/trips/${tripId}/reservations/${item.id}` : `/trips/${tripId}/days/${day.id}`);
 
@@ -297,79 +320,122 @@ export function ReservationsPanel({
   ) : null;
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {isEmpty ? (
-        <View style={styles.empty}>
-          <View style={[styles.emptyIcon, { backgroundColor: theme.primarySoft }]}>
-            <IconSymbol name="ticket" size={36} color={theme.primary} filled />
+    <View style={styles.fill}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {isEmpty ? (
+          <View style={styles.empty}>
+            <View style={[styles.emptyIcon, { backgroundColor: theme.primarySoft }]}>
+              <IconSymbol name="ticket" size={36} color={theme.primary} filled />
+            </View>
+            <ThemedText themeColor="textSecondary" style={styles.emptyText}>
+              {t('reservations.empty')}
+            </ThemedText>
+            {addButton}
           </View>
-          <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-            {t('reservations.empty')}
-          </ThemedText>
-          {addButton}
-        </View>
-      ) : (
-        <>
-          {selecting ? (
-            <View style={[styles.topRow, styles.selectionBar, { backgroundColor: theme.primarySoft }]}>
-              <Pressable
-                onPress={clearSelection}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={t('trip.cancel')}
-              >
-                <IconSymbol name="xmark" size={20} color={theme.text} />
-              </Pressable>
-              <ThemedText type="smallBold" style={styles.shrink}>
-                {t('reservations.selectedCount').replace('{n}', String(selected.length))}
-              </ThemedText>
-              <Pressable
-                onPress={deleteSelected}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.addButton, { backgroundColor: theme.error }, pressed && styles.pressed]}
-              >
-                <IconSymbol name="trash" size={16} color="#FFFFFF" />
-                <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
-                  {t('trip.delete')}
+        ) : (
+          <>
+            {selecting ? (
+              <View style={[styles.topRow, styles.selectionBar, { backgroundColor: theme.primarySoft }]}>
+                <Pressable
+                  onPress={clearSelection}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('trip.cancel')}
+                >
+                  <IconSymbol name="xmark" size={20} color={theme.text} />
+                </Pressable>
+                <ThemedText type="smallBold" style={styles.shrink}>
+                  {t('reservations.selectedCount').replace('{n}', String(selected.length))}
                 </ThemedText>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.topRow}>
-              <ThemedText type="small" themeColor="textSecondary" style={styles.shrink}>
-                {canEdit ? t('reservations.copyAndSelectHint') : t('reservations.copyHint')}
-              </ThemedText>
-              {addButton}
-            </View>
-          )}
+                <Pressable
+                  onPress={() => {
+                    setCalendarIds(selected);
+                    clearSelection();
+                  }}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('calendar.add')}
+                  style={({ pressed }) => [
+                    styles.iconButton,
+                    { backgroundColor: theme.background },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <IconSymbol name="calendar" size={18} color={theme.primary} />
+                </Pressable>
+                <Pressable
+                  onPress={deleteSelected}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.addButton,
+                    { backgroundColor: theme.error },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <IconSymbol name="trash" size={16} color="#FFFFFF" />
+                  <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
+                    {t('trip.delete')}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.topRow}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.shrink}>
+                  {canEdit ? t('reservations.copyAndSelectHint') : t('reservations.copyHint')}
+                </ThemedText>
+                {addButton}
+              </View>
+            )}
 
-          {RESERVATION_ORDER.filter((key) => groups[key].length > 0).map((key) => (
-            <View key={key} style={styles.section}>
-              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                {t(`reservations.${key}` as TranslationKey).toLocaleUpperCase()} ({groups[key].length})
-              </ThemedText>
-              {groups[key].map((entry) => (
-                <ReservationCard
-                  key={entry.item.id}
-                  entry={entry}
-                  tripId={tripId}
-                  attachments={attachmentsQuery.data?.filter((a) => a.item_id === entry.item.id)}
-                  secrets={secretsQuery.data?.get(entry.item.id)}
-                  onPress={() => (selecting ? toggle(entry.item.id) : open(entry))}
-                  onLongPress={canEdit ? () => toggle(entry.item.id) : undefined}
-                  selecting={selecting}
-                  selected={selecting && picked.has(entry.item.id)}
-                />
-              ))}
-            </View>
-          ))}
-        </>
-      )}
-    </ScrollView>
+            {RESERVATION_ORDER.filter((key) => groups[key].length > 0).map((key) => (
+              <View key={key} style={styles.section}>
+                <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
+                  {t(`reservations.${key}` as TranslationKey).toLocaleUpperCase()} ({groups[key].length})
+                </ThemedText>
+                {groups[key].map((entry) => (
+                  <ReservationCard
+                    key={entry.item.id}
+                    entry={entry}
+                    tripId={tripId}
+                    attachments={attachmentsQuery.data?.filter((a) => a.item_id === entry.item.id)}
+                    secrets={secretsQuery.data?.get(entry.item.id)}
+                    onPress={() => (selecting ? toggle(entry.item.id) : open(entry))}
+                    onLongPress={canEdit ? () => toggle(entry.item.id) : undefined}
+                    onCopy={copy}
+                    selecting={selecting}
+                    selected={selecting && picked.has(entry.item.id)}
+                  />
+                ))}
+              </View>
+            ))}
+
+            <Button
+              title={t('calendar.addAll')}
+              icon="calendar"
+              variant="outline"
+              onPress={() => setCalendarIds('all')}
+              disabled={!trip}
+              style={styles.calendarButton}
+            />
+          </>
+        )}
+
+        <CalendarExportSheet
+          visible={calendarIds !== null}
+          onClose={() => setCalendarIds(null)}
+          events={calendarEvents}
+          summary={calendarSummary}
+        />
+      </ScrollView>
+      <Toast toast={toast} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   selectionBar: {
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -506,6 +572,16 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  iconButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarButton: {
+    marginTop: 8,
   },
   empty: {
     alignItems: 'center',
