@@ -179,6 +179,23 @@ export default function LocationPickerScreen() {
     if (!text) setSelectedPlace(null);
   };
 
+  // Tapping the map moves the crosshair there (the first tap only closes the
+  // keyboard while typing). The place's name is dropped when it's left behind.
+  const handleMapPress = (feature: GeoJSON.Feature<GeoJSON.Point>) => {
+    if (Keyboard.isVisible()) {
+      Keyboard.dismiss();
+      return;
+    }
+    const [lng, lat] = feature.geometry.coordinates;
+    cameraRef.current?.setCamera({ centerCoordinate: [lng, lat], animationDuration: 300 });
+    if (
+      selectedPlace &&
+      distanceMeters([lng, lat], [selectedPlace.longitude, selectedPlace.latitude]) > PLACE_MATCH_METERS
+    ) {
+      setSelectedPlace(null);
+    }
+  };
+
   // Ask the map for its real center at the moment of selection. Region-change
   // events are debounced (~500 ms) and not always delivered, so tracking them
   // saved a stale point when "Select" was tapped right after panning.
@@ -226,7 +243,7 @@ export default function LocationPickerScreen() {
         {/* The crosshair must be centered on the map only (not map + footer),
             because the selected coordinate is the map's center. */}
         <View style={styles.mapArea}>
-          <Mapbox.MapView ref={mapRef} style={styles.map} onPress={() => Keyboard.dismiss()}>
+          <Mapbox.MapView ref={mapRef} style={styles.map} onPress={handleMapPress}>
             {centerCoord && (
               <Mapbox.Camera
                 ref={cameraRef}
