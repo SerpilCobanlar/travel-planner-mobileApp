@@ -292,6 +292,51 @@ export type Database = {
           },
         ]
       }
+      trip_invite_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          role: string
+          token: string
+          trip_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          role: string
+          token?: string
+          trip_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          role?: string
+          token?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_invite_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_invite_links_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_invitations: {
         Row: {
           created_at: string
@@ -461,23 +506,33 @@ export type Database = {
       trip_members: {
         Row: {
           created_at: string
+          invite_link_id: string | null
           role: string
           trip_id: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          invite_link_id?: string | null
           role: string
           trip_id: string
           user_id: string
         }
         Update: {
           created_at?: string
+          invite_link_id?: string | null
           role?: string
           trip_id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "trip_members_invite_link_id_fkey"
+            columns: ["invite_link_id"]
+            isOneToOne: false
+            referencedRelation: "trip_invite_links"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trip_members_trip_id_fkey"
             columns: ["trip_id"]
@@ -560,12 +615,27 @@ export type Database = {
     Functions: {
       accept_trip_invitation: { Args: { invitation_id: string }; Returns: string }
       delete_my_account: { Args: never; Returns: undefined }
+      get_trip_invite_link: {
+        Args: { link_token: string }
+        Returns: {
+          already_member: boolean
+          destination_name: string | null
+          end_date: string
+          expired: boolean
+          owner_username: string
+          role: string
+          start_date: string
+          trip_id: string
+          trip_title: string
+        }[]
+      }
       get_trip_member_role: { Args: { trip_uuid: string }; Returns: string }
       is_trip_member: {
         Args: { trip_uuid: string; user_uuid: string }
         Returns: boolean
       }
       is_trip_public: { Args: { trip_uuid: string }; Returns: boolean }
+      join_trip_by_link: { Args: { link_token: string }; Returns: string }
       list_my_trip_invitations: {
         Args: never
         Returns: {

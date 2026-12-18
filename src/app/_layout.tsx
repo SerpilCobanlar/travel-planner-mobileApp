@@ -106,6 +106,8 @@ function RootLayoutNav() {
 
         {/* Opened from the password reset email; must work signed in or out (#52). */}
         <Stack.Screen name="reset-password" />
+        {/* Invite links (#82); signed out it keeps the link for after sign-in. */}
+        <Stack.Screen name="join/[token]" />
       </Stack>
       <DialogHost />
     </ThemeProvider>

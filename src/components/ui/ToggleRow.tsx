@@ -4,35 +4,66 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { BorderRadius } from '@/constants/theme';
 
+interface SegmentedRowProps<T extends string | number | boolean> {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onValueChange: (value: T) => void;
+  /** E.g. no vertical margin when it sits next to another field. */
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Pick one of a few options; the app's one segmented control. */
+export function SegmentedRow<T extends string | number | boolean>({
+  options,
+  value,
+  onValueChange,
+  style,
+}: SegmentedRowProps<T>) {
+  const theme = useTheme();
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.backgroundElement }, style]}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <TouchableOpacity
+            key={String(option.value)}
+            style={[styles.option, selected && [styles.selected, { backgroundColor: theme.primary }]]}
+            onPress={() => onValueChange(option.value)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+          >
+            <ThemedText style={[styles.text, selected && { color: theme.onPrimary }]} numberOfLines={1}>
+              {option.label}
+            </ThemedText>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
 interface ToggleRowProps {
   labelFalse: string;
   labelTrue: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
-  /** E.g. no vertical margin when it sits next to another field. */
   style?: StyleProp<ViewStyle>;
 }
 
+/** Two options for a yes/no value. */
 export function ToggleRow({ labelFalse, labelTrue, value, onValueChange, style }: ToggleRowProps) {
-  const theme = useTheme();
-
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundElement }, style]}>
-      <TouchableOpacity 
-        style={[styles.option, !value && [styles.selected, { backgroundColor: theme.primary }]]} 
-        onPress={() => onValueChange(false)}
-        activeOpacity={0.8}
-      >
-        <ThemedText style={[styles.text, !value && { color: theme.onPrimary }]}>{labelFalse}</ThemedText>
-      </TouchableOpacity>
-      <TouchableOpacity 
-        style={[styles.option, value && [styles.selected, { backgroundColor: theme.primary }]]} 
-        onPress={() => onValueChange(true)}
-        activeOpacity={0.8}
-      >
-        <ThemedText style={[styles.text, value && { color: theme.onPrimary }]}>{labelTrue}</ThemedText>
-      </TouchableOpacity>
-    </View>
+    <SegmentedRow
+      options={[
+        { value: false, label: labelFalse },
+        { value: true, label: labelTrue },
+      ]}
+      value={value}
+      onValueChange={onValueChange}
+      style={style}
+    />
   );
 }
 
@@ -50,6 +81,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: BorderRadius.sm,
+    paddingHorizontal: 4,
   },
   selected: {
     shadowColor: '#000',
@@ -60,5 +92,5 @@ const styles = StyleSheet.create({
   },
   text: {
     fontWeight: '500',
-  }
+  },
 });

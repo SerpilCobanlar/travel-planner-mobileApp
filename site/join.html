@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Tripath gezi daveti</title>
+  <meta name="description" content="Tripath'te bir geziye davet edildin.">
+  <meta property="og:title" content="Tripath gezi daveti">
+  <meta property="og:description" content="Bir geziye davet edildin. Katılmak için Tripath'te aç.">
+  <meta property="og:image" content="https://serpilcobanlar.github.io/travel-planner-mobileApp/icon.png">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .invite { text-align: center; padding-top: 24px; }
+    .invite img { width: 72px; height: 72px; border-radius: 18px; }
+    .invite .button { display: block; margin: 20px auto 12px; max-width: 320px; font-size: 17px; padding: 14px 18px; }
+    .invite .card { text-align: left; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="icon.png" alt="">
+    <a href="./">Tripath</a>
+  </div>
+</header>
+
+<!--
+  Invite links (#82). The app sends https://…/join.html?t=<token> so chat apps
+  show a tappable link; this page hands the token to the app
+  (tripath://join/<token>). On Android an intent link opens the app, or the
+  Play Store if it isn't installed. Nothing is stored or sent from this page.
+-->
+<main class="wrap invite">
+  <img src="icon.png" alt="Tripath">
+  <h1 id="title">Bir geziye davet edildin</h1>
+  <p id="text" class="muted">Davete katılmak için Tripath'te aç.</p>
+  <a id="open" class="button" href="#">Tripath'te aç</a>
+  <div class="card">
+    <p id="noapp"><strong>Uygulama yüklü değil mi?</strong> Düğme seni Google Play'e götürür. Tripath şu anda kapalı test aşamasında; yükleyemiyorsan seni davet eden kişiden test davetini iste.</p>
+    <p id="after" class="muted">Yükleyip giriş yaptıktan sonra bu sayfaya dönüp düğmeye tekrar dokun.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap"><a href="privacy.html" id="privacy">Gizlilik</a> · © 2026 Tripath</div>
+</footer>
+
+<script>
+  (function () {
+    var token = new URLSearchParams(location.search).get('t') || '';
+    var valid = /^[a-f0-9]{64}$/.test(token);
+    var en = !/^tr/i.test(navigator.language || '');
+    var store = 'https://play.google.com/store/apps/details?id=com.tripath.app';
+    var text = en
+      ? {
+          title: "You're invited to a trip",
+          text: 'Open Tripath to join.',
+          open: 'Open in Tripath',
+          noapp: "<strong>Don't have the app?</strong> The button takes you to Google Play. Tripath is in closed testing for now; if you can't install it, ask the person who invited you for a tester invite.",
+          after: 'After installing and signing in, come back to this page and tap the button again.',
+          invalid: 'This link looks incomplete. Try opening the link in the message again.',
+          privacy: 'Privacy'
+        }
+      : {
+          invalid: 'Bu bağlantı eksik ya da hatalı görünüyor. Mesajdaki bağlantıyı tekrar açmayı dene.'
+        };
+
+    if (en) {
+      document.documentElement.lang = 'en';
+      document.title = 'Tripath trip invitation';
+      document.getElementById('title').textContent = text.title;
+      document.getElementById('text').textContent = text.text;
+      document.getElementById('open').textContent = text.open;
+      document.getElementById('noapp').innerHTML = text.noapp;
+      document.getElementById('after').textContent = text.after;
+      document.getElementById('privacy').textContent = text.privacy;
+    }
+
+    var button = document.getElementById('open');
+    if (!valid) {
+      document.getElementById('text').textContent = text.invalid;
+      button.style.display = 'none';
+      return;
+    }
+    button.href = /Android/i.test(navigator.userAgent)
+      ? 'intent://join/' + token + '#Intent;scheme=tripath;package=com.tripath.app;S.browser_fallback_url=' +
+        encodeURIComponent(store) + ';end'
+      : 'tripath://join/' + token;
+  })();
+</script>
+</body>
+</html>
