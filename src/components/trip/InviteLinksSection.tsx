@@ -13,6 +13,7 @@ import { LINK_DAYS, type InviteLink, type LinkDays } from '@/lib/inviteLinks';
 import { useCreateInviteLink, useDeleteInviteLink, useInviteLinks } from '@/lib/queries/inviteLinks';
 import type { AssignableTripRole, TripMember } from '@/lib/tripMembers';
 import { useTranslation } from '@/localization';
+import { joinPageUrl } from '@/constants/site';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -30,7 +31,7 @@ export function InviteLinksSection({
   members: TripMember[];
 }) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const linksQuery = useInviteLinks(tripId);
   const createLink = useCreateInviteLink(tripId);
   const deleteLink = useDeleteInviteLink(tripId);
@@ -44,14 +45,14 @@ export function InviteLinksSection({
 
   const links = linksQuery.data ?? [];
   const message = (link: InviteLink) =>
-    t('inviteLinks.message').replace('{trip}', tripTitle).replace('{url}', link.url);
+    t('inviteLinks.message').replace('{trip}', tripTitle).replace('{url}', joinPageUrl(link.token, language));
 
   const send = (link: InviteLink) => {
     Share.share({ message: message(link) }).catch(() => {});
   };
 
   const copy = (link: InviteLink) => {
-    copyText(link.url)
+    copyText(joinPageUrl(link.token, language))
       .then(() => {
         if (systemShowsCopy) return;
         setCopiedId(link.id);
