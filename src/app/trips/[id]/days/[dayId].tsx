@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, FlatList } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, FlatList, Pressable } from 'react-native';
+import { IconSymbol } from '@/components/ui/IconSymbol';
 import { showDialog } from '@/components/ui/Dialog';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
@@ -37,6 +38,8 @@ import { useMovePlanToIdeas } from '@/lib/queries/ideas';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
 import { useDaySchedule } from '@/lib/queries/daySchedule';
 import { useTripWeather } from '@/lib/queries/weather';
+import { ShareSheet } from '@/components/trip/ShareSheet';
+import { shareOutline } from '@/lib/tripShare';
 import { WeatherCard } from '@/components/trip/Weather';
 import { isValidDayOrder, renumberDayItems } from '@/lib/planOrder';
 import { orderByDistance } from '@/lib/schedule';
@@ -64,6 +67,8 @@ export default function DayDetailScreen() {
   // A rejected drop can't be undone inside the list library, so the list is
   // remounted (new key) to snap back, then scrolled to where the user was.
   const [listKey, setListKey] = useState(0);
+  // Share this day as text or PDF (#81).
+  const [shareOpen, setShareOpen] = useState(false);
   const listRef = useRef<FlatList<TripItem>>(null);
   const scrollY = useSharedValue(0);
   const restoreOffset = useRef(0);
@@ -324,7 +329,32 @@ export default function DayDetailScreen() {
 
   return (
     <Screen safeArea="bottom" padded={false}>
-      <Stack.Screen options={{ title: `${t('trip.day')} ${day.day_number}` }} />
+      <Stack.Screen
+        options={{
+          title: `${t('trip.day')} ${day.day_number}`,
+          headerRight: () => (
+            <Pressable
+              onPress={() => setShareOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('share.title')}
+              hitSlop={8}
+              style={({ pressed }) => pressed && { opacity: 0.6 }}
+            >
+              <IconSymbol name="share" size={22} color={theme.primary} />
+            </Pressable>
+          ),
+        }}
+      />
+      <ShareSheet
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        outline={
+          shareOpen && trip
+            ? shareOutline(trip, days, itemsQuery.data ?? [], t, { dayId: day.id, schedule })
+            : null
+        }
+        hint={t('share.dayHint')}
+      />
       <View style={styles.container}>
         <ReorderableList
           key={listKey}
