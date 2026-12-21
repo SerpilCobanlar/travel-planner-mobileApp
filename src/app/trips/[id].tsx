@@ -8,7 +8,7 @@ import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useAuth } from '@/context/AuthContext';
-import { formatDayRange } from '@/lib/date';
+import { formatDayRangeLabel } from '@/lib/date';
 import { useMyTripRole, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
 import { useTripWeather } from '@/lib/queries/weather';
 import { ShareSheet } from '@/components/trip/ShareSheet';
@@ -39,7 +39,7 @@ const PUBLIC_TABS: readonly TripTab[] = ['plan', 'map'];
 export default function TripDetailScreen() {
   const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const { user } = useAuth();
 
@@ -61,7 +61,9 @@ export default function TripDetailScreen() {
   const loading = tripQuery.isPending || daysQuery.isPending;
   // Data on screen (e.g. the copy kept offline, #83) wins over a failed refresh.
   const error =
-    (tripQuery.error && !tripQuery.data) || (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data)
+    (tripQuery.error && !tripQuery.data) ||
+    (daysQuery.error && !daysQuery.data) ||
+    (itemsQuery.error && !itemsQuery.data)
       ? t('trip.fetchError')
       : null;
 
@@ -152,7 +154,6 @@ export default function TripDetailScreen() {
     );
   }
 
-
   // "Tonight: X" on each day card; stays aren't counted as plans (#76).
   const stays = staysByDay(allItems, days);
 
@@ -207,7 +208,8 @@ export default function TripDetailScreen() {
 
   return (
     <Screen safeArea="bottom" padded={false}>
-      <Stack.Screen options={{ title: trip.title || t('trip.details'), headerRight }} />
+      {/* The name sits on the cover (#119): in the header a long name hid behind the icons. */}
+      <Stack.Screen options={{ title: '', headerRight }} />
       <ShareSheet
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -226,15 +228,20 @@ export default function TripDetailScreen() {
               </ThemedText>
             </View>
           </View>
+          <ThemedText style={styles.coverTitle} numberOfLines={2}>
+            {trip.title}
+          </ThemedText>
           {trip.destination_name ? (
             <View style={styles.coverRow}>
-              <IconSymbol name="mappin" size={16} color="#FFFFFF" filled />
+              <IconSymbol name="mappin" size={14} color="#FFFFFF" filled />
               <ThemedText style={styles.coverDestination} numberOfLines={1}>
                 {trip.destination_name}
               </ThemedText>
             </View>
           ) : null}
-          <ThemedText style={styles.coverDates}>{formatDayRange(trip.start_date, trip.end_date)}</ThemedText>
+          <ThemedText style={styles.coverDates}>
+            {formatDayRangeLabel(trip.start_date, trip.end_date, language)}
+          </ThemedText>
         </View>
       </TripCoverImage>
 
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   cover: {
-    height: 170,
+    minHeight: 180,
   },
   coverContent: {
     padding: 16,
@@ -281,11 +288,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  coverTitle: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '900',
+  },
   coverDestination: {
     color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '900',
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700',
     flexShrink: 1,
   },
   coverDates: {

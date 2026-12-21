@@ -12,6 +12,9 @@
 import { addDays } from 'date-fns/addDays';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { format } from 'date-fns/format';
+import { getDaysInMonth } from 'date-fns/getDaysInMonth';
+import { enUS } from 'date-fns/locale/en-US';
+import { tr } from 'date-fns/locale/tr';
 import { isValid } from 'date-fns/isValid';
 import { parse } from 'date-fns/parse';
 import { parseISO } from 'date-fns/parseISO';
@@ -35,6 +38,60 @@ export function formatDayDate(day: string | null | undefined): string {
   if (!day) return '';
   const date = parseDayDate(day);
   return isValid(date) ? format(date, DISPLAY_DAY_FORMAT) : day;
+}
+
+export type DateLanguage = 'tr' | 'en';
+
+const LABEL_FORMATS = {
+  tr: { short: 'd MMM EEE', shortYear: 'd MMM yyyy EEE', long: 'd MMMM EEEE', longYear: 'd MMMM yyyy EEEE' },
+  en: { short: 'EEE, d MMM', shortYear: 'EEE, d MMM yyyy', long: 'EEEE, d MMMM', longYear: 'EEEE, d MMMM yyyy' },
+} as const;
+
+/**
+ * A day with its weekday (#115): "20 Ara Cmt" / "Sat, 20 Dec", or with `long`
+ * "20 Aralık Cumartesi". The year is added only when it isn't this year.
+ */
+export function formatDayLabel(
+  day: string | null | undefined,
+  language: DateLanguage,
+  { long = false }: { long?: boolean } = {}
+): string {
+  if (!day) return '';
+  const date = parseDayDate(day);
+  if (!isValid(date)) return day;
+  const formats = LABEL_FORMATS[language];
+  const otherYear = date.getFullYear() !== new Date().getFullYear();
+  const pattern = long ? (otherYear ? formats.longYear : formats.long) : otherYear ? formats.shortYear : formats.short;
+  return format(date, pattern, { locale: language === 'tr' ? tr : enUS });
+}
+
+/** "20 Ara Cmt → 22 Ara Pzt"; one day reads as that day alone. */
+export function formatDayRangeLabel(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  language: DateLanguage
+): string {
+  if (!start) return '';
+  if (!end || end === start) return formatDayLabel(start, language);
+  return `${formatDayLabel(start, language)} → ${formatDayLabel(end, language)}`;
+}
+
+/**
+ * The calendar of a month as weeks of seven days, Monday first (#115).
+ * Days outside the month are null. Rows are built here, not by wrapping
+ * percentage-wide cells, which could push Sunday onto the next line.
+ */
+export function monthWeeks(month: Date): (string | null)[][] {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const offset = (first.getDay() + 6) % 7; // getDay() is 0 for Sunday
+  const cells: (string | null)[] = [
+    ...Array<null>(offset).fill(null),
+    ...Array.from({ length: getDaysInMonth(first) }, (_, i) =>
+      toDayString(new Date(first.getFullYear(), first.getMonth(), i + 1))
+    ),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
 /** `DD.MM.YYYY - DD.MM.YYYY` for a trip's date range. */
@@ -84,9 +141,7 @@ export function shiftToDay(iso: string | null, fromDay: string, toDay: string): 
 }
 
 export type TripTiming =
-  | { kind: 'upcoming'; daysLeft: number }
-  | { kind: 'ongoing'; dayNumber: number; totalDays: number }
-  | { kind: 'past' };
+  { kind: 'upcoming'; daysLeft: number } | { kind: 'ongoing'; dayNumber: number; totalDays: number } | { kind: 'past' };
 
 /**
  * Where today falls relative to a trip (#70): days left before it starts,

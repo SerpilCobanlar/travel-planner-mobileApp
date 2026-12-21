@@ -35,6 +35,9 @@ const MAPPING = {
   'person.2.fill': 'people',
   'calendar': 'calendar',
   'clock': 'time',
+  'timer': 'hourglass',
+  'arrow.down.doc': 'download',
+  'creditcard': 'wallet',
   'doc.text.image': 'newspaper',
   'xmark': 'close',
   'location.fill': 'locate',
@@ -68,6 +71,11 @@ const MAPPING = {
   'link': 'link',
   'doc.on.doc': 'copy',
   'doc.text': 'document-text',
+  'camera': 'camera',
+  'photo': 'images',
+  'envelope': 'mail',
+  'at': 'at',
+  'key': 'key',
 } as const satisfies Record<string, IonName>;
 
 export type IconSymbolName = keyof typeof MAPPING;

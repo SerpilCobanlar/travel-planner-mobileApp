@@ -13,19 +13,16 @@ import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
-import { formatDayDate } from '@/lib/date';
+import { formatDayLabel } from '@/lib/date';
 import { useAuth } from '@/context/AuthContext';
 import { ReorderablePlanItem } from '@/components/ReorderablePlanItem';
 import { AttachmentList } from '@/components/trip/AttachmentList';
 import { StayLines } from '@/components/trip/StayLines';
 import { isReservation, isStay, staysByDay } from '@/lib/reservations';
 import { useTripAttachments } from '@/lib/queries/attachments';
-import { DayPickerModal } from '@/components/DayPickerModal';
 import {
   NoRowsAffectedError,
-  TripDay,
   TripItem,
-  useDeleteTripItem,
   useMyTripRole,
   useTrip,
   useTripDays,
@@ -33,8 +30,7 @@ import {
   useUpdateTripDay,
   type TripDaySettings,
 } from '@/lib/queries/trips';
-import { useMoveTripItem, useReorderDayItems } from '@/lib/queries/planOrder';
-import { useMovePlanToIdeas } from '@/lib/queries/ideas';
+import { useReorderDayItems } from '@/lib/queries/planOrder';
 import { pauseTripRealtime } from '@/lib/queries/tripRealtime';
 import { useDaySchedule } from '@/lib/queries/daySchedule';
 import { useTripWeather } from '@/lib/queries/weather';
@@ -49,7 +45,7 @@ import { useIsOnline } from '@/lib/network';
 export default function DayDetailScreen() {
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const { user } = useAuth();
 
@@ -59,10 +55,7 @@ export default function DayDetailScreen() {
   const attachmentsQuery = useTripAttachments(id);
   const itemsQuery = useTripItems(id);
   const roleQuery = useMyTripRole(id, user?.id);
-  const deleteItem = useDeleteTripItem(id);
   const reorder = useReorderDayItems(id);
-  const moveItem = useMoveTripItem(id);
-  const [movingItem, setMovingItem] = useState<TripItem | null>(null);
   const { toast, show: showToast } = useToast();
 
   // A rejected drop can't be undone inside the list library, so the list is
@@ -121,7 +114,9 @@ export default function DayDetailScreen() {
   const loading = tripQuery.isPending || daysQuery.isPending || itemsQuery.isPending;
   // Data on screen (e.g. the copy kept offline, #83) wins over a failed refresh.
   const error =
-    (tripQuery.error && !tripQuery.data) || (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data)
+    (tripQuery.error && !tripQuery.data) ||
+    (daysQuery.error && !daysQuery.data) ||
+    (itemsQuery.error && !itemsQuery.data)
       ? t('item.fetchError')
       : null;
 
@@ -161,20 +156,6 @@ export default function DayDetailScreen() {
     changeDay({ mode: 'planned' });
   };
 
-  const handleDeleteItem = (item: TripItem) => {
-    // Optimistic: the plan disappears right away and comes back if the delete fails.
-    deleteItem.mutate(item.id, {
-      onError: (err) => {
-        if (err instanceof NoRowsAffectedError) {
-          showDialog(t('auth.error'), t('common.noPermission'));
-        } else {
-          console.error('DELETE_TRIP_ITEM_ERROR', err);
-          showDialog(t('auth.error'), t('item.deleteError'));
-        }
-      },
-    });
-  };
-
   const showWriteError = (err: Error, fallbackKey: 'item.reorderError' | 'item.moveError', logTag: string) => {
     if (err instanceof NoRowsAffectedError) {
       showDialog(t('auth.error'), t('common.noPermission'));
@@ -201,28 +182,6 @@ export default function DayDetailScreen() {
     });
   };
 
-  const handleMoveToDay = (toDay: TripDay) => {
-    const item = movingItem;
-    setMovingItem(null);
-    if (!item || !day || toDay.id === day.id) return;
-    moveItem.move(
-      { item, fromDay: day, toDay },
-      { onError: (err) => showWriteError(err, 'item.moveError', 'MOVE_TRIP_ITEM_ERROR') }
-    );
-  };
-
-  // Back to the idea pool (#73): the plan keeps everything but its fixed time.
-  const moveToIdeas = useMovePlanToIdeas(id);
-  const handleMoveToIdeas = () => {
-    const item = movingItem;
-    setMovingItem(null);
-    if (!item) return;
-    moveToIdeas.move(item, {
-      onError: (err) => showWriteError(err, 'item.moveError', 'MOVE_PLAN_TO_IDEAS_ERROR'),
-    });
-    showToast({ title: t('ideas.movedTitle'), description: t('ideas.movedText'), icon: 'lightbulb' });
-  };
-
   const renderHeader = () => {
     if (!trip || !day) return null;
 
@@ -233,13 +192,13 @@ export default function DayDetailScreen() {
         <ThemedText style={styles.tripTitle} type="default" themeColor="textSecondary">
           {trip.title}
         </ThemedText>
-        
+
         <View style={styles.dayTitleRow}>
           <ThemedText style={styles.dayNumber} type="title">
             {t('trip.day')} {day.day_number}
           </ThemedText>
           <ThemedText style={styles.dayDate} type="subtitle" themeColor="textSecondary">
-            {formatDayDate(day.day_date)}
+            {formatDayLabel(day.day_date, language, { long: true })}
           </ThemedText>
         </View>
 
@@ -356,9 +315,7 @@ export default function DayDetailScreen() {
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
         outline={
-          shareOpen && trip
-            ? shareOutline(trip, days, itemsQuery.data ?? [], t, { dayId: day.id, schedule })
-            : null
+          shareOpen && trip ? shareOutline(trip, days, itemsQuery.data ?? [], t, { dayId: day.id, schedule }) : null
         }
         hint={t('share.dayHint')}
       />
@@ -381,17 +338,11 @@ export default function DayDetailScreen() {
               scheduled={schedule.get(item.id)}
               travelMode={travelMode}
               hideDuration={mode !== 'planned'}
-              onEdit={(i) =>
-                router.push(
-                  isReservation(i)
-                    ? `/trips/${id}/reservations/${i.id}`
-                    : `/trips/${id}/days/${dayId}/items/${i.id}/edit`
-                )
+              // The card opens the plan (#119); a reservation keeps its own screen (#76).
+              onPress={(i) =>
+                router.push(isReservation(i) ? `/trips/${id}/reservations/${i.id}` : `/trips/${id}/items/${i.id}`)
               }
-              onDelete={handleDeleteItem}
-              // Always offered: besides other days, a plan can go back to the ideas (#73).
-              onMove={setMovingItem}
-              onShowMap={(i) => router.push(`/trips/${id}/days/${dayId}/map?focusItemId=${i.id}`)}
+              onShowMap={(i) => router.push(`/trips/${id}/items/${i.id}/place`)}
               attachments={
                 <AttachmentList
                   tripId={id}
@@ -411,26 +362,9 @@ export default function DayDetailScreen() {
         {/* Sits above the bottom "Add plan" bar */}
         <Toast toast={toast} bottom={canEdit && items.length > 0 ? 96 : 24} />
 
-        <DayPickerModal
-          visible={movingItem !== null}
-          title={t('item.moveTitle')}
-          days={days}
-          disabledDayId={dayId}
-          onSelect={handleMoveToDay}
-          onClose={() => setMovingItem(null)}
-          extraOption={{
-            label: t('ideas.moveToIdeas'),
-            hint: movingItem?.start_at ? t('ideas.moveToIdeasFixedHint') : undefined,
-            onPress: handleMoveToIdeas,
-          }}
-        />
-        
         {canEdit && items.length > 0 && (
           <View style={[styles.fabContainer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
-            <Button
-              title={t('item.addPlan')}
-              onPress={() => router.push(`/trips/${id}/days/${dayId}/new-item`)}
-            />
+            <Button title={t('item.addPlan')} onPress={() => router.push(`/trips/${id}/days/${dayId}/new-item`)} />
           </View>
         )}
       </View>
@@ -520,5 +454,5 @@ const styles = StyleSheet.create({
     right: 0,
     padding: 16,
     borderTopWidth: 1,
-  }
+  },
 });

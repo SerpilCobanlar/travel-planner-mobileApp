@@ -22,7 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useMyLocation, type MyLocation } from '@/hooks/use-my-location';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayDate, tripTiming } from '@/lib/date';
+import { formatDayLabel, tripTiming } from '@/lib/date';
 import type { GoogleTravelMode } from '@/lib/googleMaps';
 import { useDaySchedule } from '@/lib/queries/daySchedule';
 import { useTripWeather } from '@/lib/queries/weather';
@@ -88,7 +88,7 @@ function PlanRow({
 export default function TodayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const { user } = useAuth();
 
@@ -192,7 +192,9 @@ export default function TodayScreen() {
           {trip.title}
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          {[day ? formatDayDate(day.day_date) : null, tripTimingLabel(timing, t)].filter(Boolean).join(' · ')}
+          {[day ? formatDayLabel(day.day_date, language, { long: true }) : null, tripTimingLabel(timing, t)]
+            .filter(Boolean)
+            .join(' · ')}
         </ThemedText>
       </View>
 

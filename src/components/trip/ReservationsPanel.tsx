@@ -11,7 +11,7 @@ import { categoryForType, COPYABLE_FIELDS, iconForType } from '@/constants/categ
 import { elevation, Radii } from '@/constants/theme';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayDate, formatTimeRange } from '@/lib/date';
+import { formatDayLabel, formatTimeRange } from '@/lib/date';
 import { useTripAttachments } from '@/lib/queries/attachments';
 import { useTripItemSecrets } from '@/lib/queries/itemSecrets';
 import { useDeleteTripItem, useTrip, type TripDay, type TripItem } from '@/lib/queries/trips';
@@ -57,7 +57,7 @@ function ReservationCard({
 }) {
   const theme = useTheme();
   const { activeTheme } = usePreferences();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { item, day } = entry;
   const category = categoryForType(item.type);
   const fields = { ...readFields(item.details), ...secrets };
@@ -71,11 +71,12 @@ function ReservationCard({
       const nights = nightCount(item, day.day_date);
       const nightsText =
         nights === 1 ? t('reservations.oneNight') : t('reservations.nights').replace('{n}', String(nights));
-      const at = (date: string, time: string | null) => (time ? `${formatDayDate(date)} ${time}` : formatDayDate(date));
+      const at = (date: string, time: string | null) =>
+        time ? `${formatDayLabel(date, language)} ${time}` : formatDayLabel(date, language);
       return `${at(day.day_date, stay.checkInTime)} → ${at(checkOutDate(item, day.day_date), stay.checkOutTime)} · ${nightsText}`;
     }
     const time = formatTimeRange(item.start_at, item.end_at);
-    return time ? `${formatDayDate(day.day_date)} · ${time}` : formatDayDate(day.day_date);
+    return time ? `${formatDayLabel(day.day_date, language)} · ${time}` : formatDayLabel(day.day_date, language);
   })();
 
   // The route row shows where it leaves from and arrives at (#104).

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import type { Database } from '@/types/database.types';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayRange } from '@/lib/date';
+import { formatDayRangeLabel } from '@/lib/date';
 import { parseCover } from '@/lib/tripCover';
 import { Radii } from '@/constants/theme';
 import { TripCoverImage } from '@/components/trip/TripCoverImage';
@@ -41,14 +41,14 @@ export default function TripCard({
   onShowOnMap,
   showVisibilityBadge = true,
 }: TripCardProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
 
   const isCompact = size === 'compact';
   const isMini = size === 'mini';
   const isPublicText = trip.is_public ? t('trip.isPublic') : t('trip.isPrivate');
   const badgeColor = trip.is_public ? theme.primary : theme.textSecondary;
-  const dateRange = formatDayRange(trip.start_date, trip.end_date);
+  const dateRange = formatDayRangeLabel(trip.start_date, trip.end_date, language);
   const buttonStyle = [styles.button, isCompact && styles.compactButton];
   const buttonTextStyle = isCompact ? styles.compactButtonText : undefined;
 

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { ThemedText } from '@/components/themed-text';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayRange } from '@/lib/date';
+import { formatDayRangeLabel } from '@/lib/date';
 import type { ReceivedInvitation } from '@/lib/tripInvitations';
 
 interface InvitationCardProps {
@@ -17,7 +17,7 @@ interface InvitationCardProps {
 
 /** A trip invitation on My Trips (#58): who invited me, to what, and with which permission. */
 export function InvitationCard({ invitation, busy, onAccept, onDecline }: InvitationCardProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const role = invitation.role === 'editor' ? t('members.roleEditor') : t('members.roleViewer');
 
@@ -30,7 +30,7 @@ export function InvitationCard({ invitation, busy, onAccept, onDecline }: Invita
         {invitation.tripTitle}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {formatDayRange(invitation.startDate, invitation.endDate)} ·{' '}
+        {formatDayRangeLabel(invitation.startDate, invitation.endDate, language)} ·{' '}
         {t('members.invitationRole').replace('{role}', role)}
       </ThemedText>
 
