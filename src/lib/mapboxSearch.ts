@@ -131,3 +131,42 @@ export async function retrievePlace(
     countryCode: feature.properties.context?.country?.country_code?.toUpperCase() ?? null,
   };
 }
+
+interface ReverseResponse {
+  features?: {
+    properties: {
+      name?: string;
+      name_preferred?: string;
+      place_formatted?: string;
+      feature_type?: string;
+    };
+  }[];
+}
+
+/**
+ * The address or area at a point (#116), for a spot picked on the map that
+ * isn't a labelled place. Mapbox Geocoding v6 reverse lookup; the first
+ * feature is the most precise one (address, then street, neighborhood...).
+ * https://docs.mapbox.com/api/search/geocoding/#reverse-geocoding
+ */
+export async function reversePlace(
+  [longitude, latitude]: [number, number],
+  options: { language: string; signal?: AbortSignal }
+): Promise<Pick<Place, 'name' | 'address'> | null> {
+  const params = new URLSearchParams({
+    longitude: String(longitude),
+    latitude: String(latitude),
+    language: options.language,
+    access_token: getToken(),
+  });
+  const response = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?${params}`, {
+    signal: options.signal,
+  });
+  if (!response.ok) throw new Error(`MapboxReverseError ${response.status}`);
+  const data = (await response.json()) as ReverseResponse;
+
+  const properties = data.features?.[0]?.properties;
+  const name = properties?.name_preferred ?? properties?.name;
+  if (!name) return null;
+  return { name, address: properties?.place_formatted ?? null };
+}

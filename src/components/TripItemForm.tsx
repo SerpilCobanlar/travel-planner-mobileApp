@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
-import { RelativePathString, useFocusEffect, useRouter } from 'expo-router';
+import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
@@ -76,6 +76,8 @@ function hasDetails(values: TripItemFormValues): boolean {
 export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, variant = 'plan' }: TripItemFormProps) {
   const isIdea = variant === 'idea';
   const router = useRouter();
+  // The screen's trip and day: the location picker opens near the day's plans (#116).
+  const { id: tripId, dayId } = useLocalSearchParams<{ id?: string; dayId?: string }>();
   const { t } = useTranslation();
   const theme = useTheme();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -94,6 +96,8 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
   const [subtypePicked, setSubtypePicked] = useState(isEdit);
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
+  // The title we filled in from a picked place; another place replaces it (#116).
+  const placeTitle = useRef<string | null>(null);
   // Once the user picks duration/fixed time themselves, subtypes stop changing it.
   // Ideas have no fixed time, so subtypes never switch to it.
   const timeModeTouched = useRef(isEdit || variant === 'idea');
@@ -143,10 +147,16 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
         setValue('longitude', picked.lng, { shouldDirty: true });
         setValue('placeName', picked.name ?? null, { shouldDirty: true });
         setValue('placeAddress', picked.address ?? null, { shouldDirty: true });
-        // A searched place names the plan if the title is empty or was filled from the subtype.
+        // A named place names the plan if the title is empty or was filled in
+        // by us (from the subtype or an earlier place), never over the user's own.
         const title = getValues('title').trim();
-        if (picked.name && (!title || title === autoTitle.current)) {
+        if (
+          picked.name &&
+          !picked.isAddress &&
+          (!title || title === autoTitle.current || title === placeTitle.current)
+        ) {
           autoTitle.current = null;
+          placeTitle.current = picked.name;
           setValue('title', picked.name, { shouldDirty: true, shouldValidate: true });
         }
       }
@@ -196,13 +206,17 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
   const openLocationPicker = () => {
     router.push({
       pathname: '/trips/location-picker' as RelativePathString,
-      params: hasLocation
-        ? {
-            lat: String(latitude),
-            lng: String(longitude),
-            ...(placeName ? { name: placeName, address: placeAddress ?? '' } : {}),
-          }
-        : {},
+      params: {
+        ...(tripId ? { tripId } : {}),
+        ...(dayId ? { dayId } : {}),
+        ...(hasLocation
+          ? {
+              lat: String(latitude),
+              lng: String(longitude),
+              ...(placeName ? { name: placeName, address: placeAddress ?? '' } : {}),
+            }
+          : {}),
+      },
     });
   };
 

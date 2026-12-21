@@ -1,4 +1,4 @@
-import { RelativePathString, useFocusEffect, useRouter } from 'expo-router';
+import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
@@ -85,6 +85,8 @@ export function ReservationForm({
   const theme = useTheme();
   const { t } = useTranslation();
   const router = useRouter();
+  // The screen's trip: the location picker opens at its destination (#116).
+  const { id: tripId } = useLocalSearchParams<{ id?: string }>();
   const [values, setValues] = useState(defaultValues);
   const [errors, setErrors] = useState<ReservationErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -93,6 +95,8 @@ export function ReservationForm({
   const [moreOpen, setMoreOpen] = useState(() => !!defaultValues.notes || !!defaultValues.cost);
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
+  // The title we filled in from a picked place; another place replaces it (#116).
+  const placeTitle = useRef<string | null>(null);
   // Picking a kind saves it as its "other" without selecting that chip; once
   // "Other" is tapped (or it was named before), it asks for a name (#117).
   const [otherPicked, setOtherPicked] = useState(
@@ -131,8 +135,14 @@ export function ReservationForm({
       const picked = getPickedLocation();
       if (!picked) return;
       setValues((v) => {
-        const fillTitle = picked.name && (!v.title.trim() || v.title === autoTitle.current);
-        if (fillTitle) autoTitle.current = null;
+        const fillTitle =
+          picked.name &&
+          !picked.isAddress &&
+          (!v.title.trim() || v.title === autoTitle.current || v.title === placeTitle.current);
+        if (fillTitle) {
+          autoTitle.current = null;
+          placeTitle.current = picked.name!;
+        }
         return {
           ...v,
           latitude: picked.lat,
@@ -221,13 +231,16 @@ export function ReservationForm({
     const has = values.latitude !== null && values.longitude !== null;
     router.push({
       pathname: '/trips/location-picker' as RelativePathString,
-      params: has
-        ? {
-            lat: String(values.latitude),
-            lng: String(values.longitude),
-            ...(values.placeName ? { name: values.placeName, address: values.placeAddress ?? '' } : {}),
-          }
-        : {},
+      params: {
+        ...(tripId ? { tripId } : {}),
+        ...(has
+          ? {
+              lat: String(values.latitude),
+              lng: String(values.longitude),
+              ...(values.placeName ? { name: values.placeName, address: values.placeAddress ?? '' } : {}),
+            }
+          : {}),
+      },
     });
   };
 
