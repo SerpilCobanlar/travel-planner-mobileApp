@@ -8,12 +8,14 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { showDialog } from '@/components/ui/Dialog';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { useTheme } from '@/hooks/use-theme';
+import { forgetPdfFolder, openSavedPdf, savePdf } from '@/lib/pdfDownload';
 import { fileNameFor, shareHtml, shareText, type ShareOutline } from '@/lib/tripShare';
 import { useTranslation } from '@/localization';
 
 /**
- * Share a trip or a day (#81): as text (WhatsApp and the like) or as a PDF.
- * The app list that opens after a choice is Android's own share menu.
+ * Share a trip or a day (#81): as text (WhatsApp and the like) or as a PDF,
+ * or save the PDF on the phone (#121). The app list that opens after a
+ * share choice is Android's own share menu.
  */
 export function ShareSheet({
   visible,
@@ -29,7 +31,7 @@ export function ShareSheet({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const [busy, setBusy] = useState<'pdf' | null>(null);
+  const [busy, setBusy] = useState<'pdf' | 'download' | null>(null);
 
   const sendText = () => {
     if (!outline) return;
@@ -37,15 +39,54 @@ export function ShareSheet({
     Share.share({ message: shareText(outline, t) }).catch(() => showDialog(t('auth.error'), t('share.error')));
   };
 
+  // A readable name instead of a random one, for the chat or folder it lands in.
+  const makePdf = async (current: ShareOutline) => {
+    const { uri } = await Print.printToFileAsync({ html: shareHtml(current, t) });
+    const named = new File(Paths.cache, `${fileNameFor(current.title)}.pdf`);
+    if (named.exists) named.delete();
+    await new File(uri).move(named);
+    return named;
+  };
+
+  const downloadPdf = async () => {
+    if (!outline) return;
+    setBusy('download');
+    try {
+      const pdf = await makePdf(outline);
+      const result = await savePdf(pdf, fileNameFor(outline.title), outline.title);
+      onClose();
+      if (result.saved) {
+        const { uri } = result;
+        showDialog(
+          t('share.savedTitle'),
+          t('share.savedText').replace('{name}', result.name).replace('{folder}', result.folder),
+          [
+            result.picked
+              ? { text: t('share.changeFolder'), onPress: () => void forgetPdfFolder() }
+              : {
+                  text: t('share.open'),
+                  onPress: () =>
+                    void (uri ? openSavedPdf(uri) : Promise.resolve(false)).then(
+                      (opened) => opened || showDialog(t('auth.error'), t('share.openError'))
+                    ),
+                },
+            { text: t('common.done'), style: 'cancel' },
+          ]
+        );
+      }
+    } catch (err) {
+      console.error('DOWNLOAD_PDF_ERROR', err);
+      showDialog(t('auth.error'), t('share.saveError'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const sendPdf = async () => {
     if (!outline) return;
     setBusy('pdf');
     try {
-      const { uri } = await Print.printToFileAsync({ html: shareHtml(outline, t) });
-      // A readable name instead of a random one, for the chat it lands in.
-      const named = new File(Paths.cache, `${fileNameFor(outline.title)}.pdf`);
-      if (named.exists) named.delete();
-      await new File(uri).move(named);
+      const named = await makePdf(outline);
       onClose();
       await Sharing.shareAsync(named.uri, { mimeType: 'application/pdf', dialogTitle: outline.title });
     } catch (err) {
@@ -89,6 +130,13 @@ export function ShareSheet({
       <View style={styles.options}>
         {option('share', t('share.asText'), t('share.asTextHint'), sendText)}
         {option('doc.text', t('share.asPdf'), t('share.asPdfHint'), () => void sendPdf(), busy === 'pdf')}
+        {option(
+          'arrow.down.doc',
+          t('share.download'),
+          t('share.downloadHint'),
+          () => void downloadPdf(),
+          busy === 'download'
+        )}
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
         {t('share.privacyNote')}

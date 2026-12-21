@@ -36,6 +36,7 @@ const MAPPING = {
   'calendar': 'calendar',
   'clock': 'time',
   'timer': 'hourglass',
+  'arrow.down.doc': 'download',
   'creditcard': 'wallet',
   'doc.text.image': 'newspaper',
   'xmark': 'close',

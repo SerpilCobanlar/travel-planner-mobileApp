@@ -1,0 +1,6 @@
+{
+  "name": "tripath-downloads",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Saves files into the phone's Downloads folder on Android (#121)"
+}
