@@ -10,6 +10,8 @@ import { TextInput } from '@/components/ui/TextInput';
 import { Button } from '@/components/ui/Button';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/Card';
+import { PasswordRequirements } from '@/components/ui/PasswordRequirements';
+import { isWeakPasswordError, meetsPasswordRules } from '@/lib/validation/password';
 
 export default function RegisterScreen() {
   const [username, setUsername] = useState('');
@@ -19,6 +21,8 @@ export default function RegisterScreen() {
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // After a failed submit the unmet password rules turn red (#84).
+  const [showPasswordErrors, setShowPasswordErrors] = useState(false);
   
   const { t, language } = useTranslation();
   const router = useRouter();
@@ -46,8 +50,9 @@ export default function RegisterScreen() {
       setErrorMsg(t('auth.emailInvalid'));
       return false;
     }
-    if (!password || password.length < 8) {
-      setErrorMsg(t('auth.passwordLength'));
+    if (!meetsPasswordRules(password)) {
+      setShowPasswordErrors(true);
+      setErrorMsg(t('auth.passwordRules'));
       return false;
     }
     if (password !== confirmPassword) {
@@ -105,8 +110,9 @@ export default function RegisterScreen() {
         }
       } else if (errorCode === 'invalid_credentials' || errorMessage.includes('invalid')) {
         userMessage = t('auth.emailInvalid');
-      } else if (errorMessage.includes('password') && errorMessage.includes('short')) {
-        userMessage = t('auth.passwordTooShort');
+      } else if (isWeakPasswordError(error)) {
+        setShowPasswordErrors(true);
+        userMessage = t('auth.passwordRules');
       } else if (errorCode === '429' || errorMessage.includes('rate limit')) {
         userMessage = t('auth.rateLimit');
       } else if (errorMessage.includes('redirect')) {
@@ -161,6 +167,7 @@ export default function RegisterScreen() {
             secureTextEntry
             placeholder="********"
           />
+          <PasswordRequirements password={password} showErrors={showPasswordErrors} />
           <TextInput
             label={t('auth.confirmPassword')}
             value={confirmPassword}
