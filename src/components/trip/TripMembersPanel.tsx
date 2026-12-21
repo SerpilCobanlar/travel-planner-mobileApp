@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { showDialog } from '@/components/ui/Dialog';
 import { useRouter } from 'expo-router';
+import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ThemedText } from '@/components/themed-text';
@@ -163,6 +164,7 @@ export function TripMembersPanel({ tripId: id }: { tripId: string }) {
 
     return (
       <Card style={styles.row}>
+        <Avatar url={item.avatarUrl} name={item.username} size={40} />
         <View style={styles.rowMain}>
           <ThemedText type="smallBold" numberOfLines={1}>
             @{item.username}

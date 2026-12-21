@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,6 +19,8 @@ import { useTranslation } from '@/localization';
  * title. The calendar, the time picker and the pick-from-a-list sheets all
  * use it, so they look and behave the same (no system pickers anywhere).
  * Tapping outside or the back button closes it.
+ *
+ * It rises above the keyboard, so a field in it is never hidden (#86).
  */
 export function BottomSheet({
   visible,
@@ -18,6 +29,7 @@ export function BottomSheet({
   onClose,
   children,
   contentStyle,
+  scrollable = false,
 }: {
   visible: boolean;
   title: string;
@@ -26,6 +38,8 @@ export function BottomSheet({
   children: ReactNode;
   /** E.g. no side padding for full-width list rows. */
   contentStyle?: StyleProp<ViewStyle>;
+  /** Scroll the content when it doesn't fit, e.g. a form with the keyboard open. */
+  scrollable?: boolean;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -33,26 +47,45 @@ export function BottomSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} />
-      <View style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: insets.bottom + 16 }]}>
-        <View style={[styles.grabber, { backgroundColor: theme.border }]} />
-        <View style={styles.header}>
-          <ThemedText type="subtitle" style={styles.title}>
-            {title}
-          </ThemedText>
-          {hint ? (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-              {hint}
+      {/* The Modal is its own window, so the screen's keyboard handling doesn't reach it. */}
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} />
+        <View style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: insets.bottom + 16 }]}>
+          <View style={[styles.grabber, { backgroundColor: theme.border }]} />
+          <View style={styles.header}>
+            <ThemedText type="subtitle" style={styles.title}>
+              {title}
             </ThemedText>
-          ) : null}
+            {hint ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+                {hint}
+              </ThemedText>
+            ) : null}
+          </View>
+          {scrollable ? (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[styles.content, contentStyle]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={[styles.content, contentStyle]}>{children}</View>
+          )}
         </View>
-        <View style={[styles.content, contentStyle]}>{children}</View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  scroll: {
+    flexShrink: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

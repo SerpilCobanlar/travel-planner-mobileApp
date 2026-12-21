@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ThemedText } from '@/components/themed-text';
+import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/hooks/use-theme';
-import { useProfileUsername } from '@/lib/queries/trips';
+import { useMyProfile } from '@/lib/queries/profile';
 import { useTranslation } from '@/localization';
 
 // Same height as the compact buttons next to it (e.g. New Trip).
@@ -12,16 +12,14 @@ const SIZE = PROFILE_BUTTON_SIZE;
 
 /**
  * Round avatar in the top right of the main tabs that opens the profile (#68).
- * Shows the first letter of the username until avatars exist.
+ * Shows the profile photo (#86), else the first letter of the username.
  */
 export function ProfileButton({ style }: { style?: StyleProp<ViewStyle> }) {
   const router = useRouter();
   const theme = useTheme();
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { data: username } = useProfileUsername(user?.id);
-
-  const initial = (username || user?.email || '?').charAt(0).toLocaleUpperCase();
+  const { data: profile } = useMyProfile(user?.id);
 
   return (
     <Pressable
@@ -31,12 +29,12 @@ export function ProfileButton({ style }: { style?: StyleProp<ViewStyle> }) {
       hitSlop={6}
       style={({ pressed }) => [
         styles.avatar,
-        { backgroundColor: theme.primary, borderColor: theme.background },
+        { borderColor: theme.background },
         pressed && styles.pressed,
         style,
       ]}
     >
-      <ThemedText style={[styles.initial, { color: theme.onPrimary }]}>{initial}</ThemedText>
+      <Avatar url={profile?.avatarUrl} name={profile?.username || user?.email} size={SIZE - 4} />
     </Pressable>
   );
 }

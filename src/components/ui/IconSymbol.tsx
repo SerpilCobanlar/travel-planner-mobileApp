@@ -71,6 +71,11 @@ const MAPPING = {
   'link': 'link',
   'doc.on.doc': 'copy',
   'doc.text': 'document-text',
+  'camera': 'camera',
+  'photo': 'images',
+  'envelope': 'mail',
+  'at': 'at',
+  'key': 'key',
 } as const satisfies Record<string, IonName>;
 
 export type IconSymbolName = keyof typeof MAPPING;

@@ -10,7 +10,8 @@ import { useAuth } from '@/context/AuthContext';
 import { usePreferences, LanguagePreference } from '@/context/PreferencesContext';
 import { useTranslation } from '@/localization';
 import { supabase } from '@/lib/supabaseClient';
-import { useProfileUsername } from '@/lib/queries/trips';
+import { removeAvatar } from '@/lib/profile';
+import { AccountSection } from '@/components/profile/AccountSection';
 import { useTheme } from '@/hooks/use-theme';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 
@@ -20,8 +21,6 @@ export default function ProfileScreen() {
   const { t } = useTranslation();
   const colors = useTheme();
   const systemTheme = useColorScheme() || 'light';
-  
-  const { data: username } = useProfileUsername(user?.id);
 
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -32,6 +31,8 @@ export default function ProfileScreen() {
   // #21: Google Play requires in-app account deletion (see delete_my_account()).
   const deleteAccount = async () => {
     setIsDeleting(true);
+    // The photo isn't a trip file, so it goes first, while the user still exists (#86).
+    if (user) await removeAvatar(user.id).catch(() => undefined);
     const { error } = await supabase.rpc('delete_my_account');
     if (error) {
       console.error('DELETE_ACCOUNT_ERROR', error);
@@ -61,23 +62,7 @@ export default function ProfileScreen() {
       {/* Opened from the avatar on the main tabs (#68), so it has a back button. */}
       <Stack.Screen options={{ title: t('profile.title') }} />
 
-      <Card style={styles.infoCard}>
-        <ThemedText type="smallBold" themeColor="textSecondary">
-          {t('auth.email')}
-        </ThemedText>
-        <ThemedText type="default" style={styles.infoText}>
-          {user?.email || '-'}
-        </ThemedText>
-
-        <View style={styles.spacer} />
-
-        <ThemedText type="smallBold" themeColor="textSecondary">
-          {t('auth.username')}
-        </ThemedText>
-        <ThemedText type="default" style={styles.infoText}>
-          {username || '-'}
-        </ThemedText>
-      </Card>
+      <AccountSection />
 
       <ThemedText type="subtitle" style={styles.sectionTitle}>
         {t('profile.settings')}
@@ -156,17 +141,6 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  infoCard: {
-    marginTop: 8,
-    marginBottom: 24,
-  },
-  infoText: {
-    marginTop: 4,
-    fontSize: 18,
-  },
-  spacer: {
-    height: 16,
-  },
   sectionTitle: {
     marginBottom: 12,
     fontSize: 20,
