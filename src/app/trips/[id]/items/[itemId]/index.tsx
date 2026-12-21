@@ -11,7 +11,7 @@ import { showDialog } from '@/components/ui/Dialog';
 import { CategoryIconView, IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { Screen } from '@/components/ui/Screen';
 import { Toast, useToast } from '@/components/ui/Toast';
-import { categoryForType, iconForType } from '@/constants/categories';
+import { categoryForType, iconForType, readCustomType } from '@/constants/categories';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayLabel, formatTimeRange, toTimeString } from '@/lib/date';
@@ -36,12 +36,6 @@ import { formatDuration, readFields, readPlace } from '@/lib/validation/tripItem
 import { useTranslation, type TranslationKey } from '@/localization';
 
 initializeMapbox();
-
-/** A name the user typed for an "other" subtype (#117), shown instead of "Other". */
-function customTypeOf(details: unknown): string | null {
-  const value = details && typeof details === 'object' ? (details as Record<string, unknown>).customType : null;
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
 
 /**
  * Everything about one plan or idea on one screen (#119). Opened by tapping
@@ -105,7 +99,7 @@ export default function PlanDetailScreen() {
   }
 
   const category = categoryForType(item.type);
-  const typeLabel = customTypeOf(item.details) ?? t(`item.types.${item.type}` as TranslationKey);
+  const typeLabel = readCustomType(item.type, item.details) ?? t(`item.types.${item.type}` as TranslationKey);
   const fields = { ...readFields(item.details), ...secretsQuery.data?.get(item.id) };
   const place = readPlace(item.details);
   const route = category.key === 'transport' ? readRoute(item.details) : null;
