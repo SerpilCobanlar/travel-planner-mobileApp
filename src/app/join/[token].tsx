@@ -9,7 +9,7 @@ import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayRange } from '@/lib/date';
+import { formatDayRangeLabel } from '@/lib/date';
 import { InviteLinkError, isInviteToken, savePendingInvite } from '@/lib/inviteLinks';
 import { useInviteLinkPreview, useJoinTripByLink } from '@/lib/queries/inviteLinks';
 import { useTranslation } from '@/localization';
@@ -23,7 +23,7 @@ export default function JoinTripScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { session } = useAuth();
   const valid = isInviteToken(token);
   const signedIn = !!session;
@@ -140,7 +140,9 @@ export default function JoinTripScreen() {
           ) : null}
           <View style={styles.line}>
             <IconSymbol name="calendar" size={16} color={theme.textSecondary} />
-            <ThemedText themeColor="textSecondary">{formatDayRange(data.startDate, data.endDate)}</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              {formatDayRangeLabel(data.startDate, data.endDate, language)}
+            </ThemedText>
           </View>
           <View style={[styles.roleChip, { backgroundColor: theme.primarySoft }]}>
             <ThemedText type="smallBold" style={{ color: theme.primary }}>

@@ -1,6 +1,6 @@
 import { addMonths } from 'date-fns/addMonths';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { format } from 'date-fns/format';
-import { getDaysInMonth } from 'date-fns/getDaysInMonth';
 import { enUS } from 'date-fns/locale/en-US';
 import { tr } from 'date-fns/locale/tr';
 import { startOfMonth } from 'date-fns/startOfMonth';
@@ -11,7 +11,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useTheme } from '@/hooks/use-theme';
-import { parseDayDate, toDayString } from '@/lib/date';
+import { formatDayLabel, formatDayRangeLabel, monthWeeks, parseDayDate, toDayString } from '@/lib/date';
 import { useTranslation } from '@/localization';
 
 type Range = { start: string | null; end: string | null };
@@ -22,6 +22,10 @@ type Range = { start: string | null; end: string | null };
  * dates). Only days between `minDate` and `maxDate` can be picked.
  * `allowSameDay` lets a range start and end on one day (a one-day trip):
  * tap the start day again.
+ *
+ * Picking a range shows its step (#115): the first tap fills the left half
+ * of the day, a line under the month says what to tap next, and a finished
+ * range reads "20 Ara Paz → 22 Ara Sal · 3 gün" (or nights for a stay).
  */
 export function CalendarSheet({
   visible,
@@ -32,6 +36,7 @@ export function CalendarSheet({
   maxDate,
   value,
   allowSameDay = false,
+  countUnit = 'days',
   onConfirm,
   onClose,
 }: {
@@ -43,6 +48,8 @@ export function CalendarSheet({
   maxDate: string;
   value: Range;
   allowSameDay?: boolean;
+  /** What a finished range counts: days (a trip) or nights (a stay). */
+  countUnit?: 'days' | 'nights';
   onConfirm: (value: Range) => void;
   onClose: () => void;
 }) {
@@ -70,15 +77,7 @@ export function CalendarSheet({
   const canPrev = month > firstMonth;
   const canNext = month < lastMonth;
 
-  // Monday first; getDay() is 0 for Sunday.
-  const offset = (month.getDay() + 6) % 7;
-  const cells: (string | null)[] = [
-    ...Array<null>(offset).fill(null),
-    ...Array.from({ length: getDaysInMonth(month) }, (_, i) =>
-      toDayString(new Date(month.getFullYear(), month.getMonth(), i + 1))
-    ),
-  ];
-  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = monthWeeks(month);
 
   const weekdays = Array.from(
     { length: 7 },
@@ -97,6 +96,25 @@ export function CalendarSheet({
   };
 
   const complete = mode === 'single' ? !!draft.start : !!draft.start && !!draft.end;
+  // Only the start is picked: the day is half filled until the range ends.
+  const halfStart = mode === 'range' && !!draft.start && !draft.end;
+
+  const status = (() => {
+    if (mode === 'single')
+      return draft.start ? formatDayLabel(draft.start, language, { long: true }) : t('dates.pickDay');
+    if (!draft.start) return t('dates.pickStart');
+    if (!draft.end) return t('dates.pickEnd');
+    const span = differenceInCalendarDays(parseDayDate(draft.end), parseDayDate(draft.start));
+    const count =
+      countUnit === 'nights'
+        ? span === 1
+          ? t('reservations.oneNight')
+          : t('reservations.nights').replace('{n}', String(span))
+        : span === 0
+          ? t('dates.oneDay')
+          : t('trip.dayCount').replace('{n}', String(span + 1));
+    return `${formatDayRangeLabel(draft.start, draft.end, language)} · ${count}`;
+  })();
 
   return (
     <BottomSheet visible={visible} title={title} hint={hint} onClose={onClose}>
@@ -133,47 +151,74 @@ export function CalendarSheet({
       </View>
 
       <View style={styles.grid}>
-        {cells.map((day, i) => {
-          if (!day) return <View key={`e${i}`} style={styles.cell} />;
-          const enabled = day >= minDate && day <= maxDate;
-          const isStart = day === draft.start;
-          const isEnd = day === draft.end;
-          const inRange = !!draft.start && !!draft.end && day > draft.start && day < draft.end;
-          const selected = isStart || isEnd;
-          return (
-            <View key={day} style={styles.cell}>
-              {/* The band joining check-in and check-out. */}
-              {draft.start !== draft.end && (inRange || (isStart && draft.end) || isEnd) && (
-                <View
-                  style={[
-                    styles.band,
-                    { backgroundColor: theme.primarySoft },
-                    isStart && styles.bandStart,
-                    isEnd && styles.bandEnd,
-                  ]}
-                />
-              )}
-              <Pressable
-                onPress={() => pick(day)}
-                disabled={!enabled}
-                accessibilityRole="button"
-                accessibilityState={{ selected, disabled: !enabled }}
-                style={[styles.day, selected && { backgroundColor: theme.primary }]}
-              >
-                <ThemedText
-                  style={[
-                    styles.dayText,
-                    { color: selected ? theme.onPrimary : enabled ? theme.text : theme.textSecondary },
-                    !enabled && styles.disabled,
-                  ]}
-                >
-                  {Number(day.slice(8))}
-                </ThemedText>
-              </Pressable>
-            </View>
-          );
-        })}
+        {weeks.map((week, w) => (
+          <View key={w} style={styles.row}>
+            {week.map((day, i) => {
+              if (!day) return <View key={`e${i}`} style={styles.cell} />;
+              const enabled = day >= minDate && day <= maxDate;
+              const isStart = day === draft.start;
+              const isEnd = day === draft.end;
+              const inRange = !!draft.start && !!draft.end && day > draft.start && day < draft.end;
+              const half = halfStart && isStart;
+              const selected = (isStart || isEnd) && !half;
+              return (
+                <View key={day} style={styles.cell}>
+                  {/* The band joining the start and the end. */}
+                  {draft.start !== draft.end && (inRange || (isStart && draft.end) || isEnd) && (
+                    <View
+                      style={[
+                        styles.band,
+                        { backgroundColor: theme.primarySoft },
+                        isStart && styles.bandStart,
+                        isEnd && styles.bandEnd,
+                      ]}
+                    />
+                  )}
+                  <Pressable
+                    onPress={() => pick(day)}
+                    disabled={!enabled}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: selected || half, disabled: !enabled }}
+                    // Every day keeps the same views and border width; only colours
+                    // change. Adding or clipping views on tap left Android drawing
+                    // stale days (missing numbers) until the month was redrawn.
+                    style={[
+                      styles.day,
+                      {
+                        backgroundColor: selected ? theme.primary : 'transparent',
+                        borderColor: selected || half ? theme.primary : 'transparent',
+                      },
+                    ]}
+                  >
+                    <View
+                      pointerEvents="none"
+                      style={[styles.halfFill, { backgroundColor: half ? theme.primary : 'transparent' }]}
+                    />
+                    <ThemedText
+                      style={[
+                        styles.dayText,
+                        { color: selected ? theme.onPrimary : enabled ? theme.text : theme.textSecondary },
+                        !enabled && styles.disabled,
+                      ]}
+                    >
+                      {Number(day.slice(8))}
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        ))}
       </View>
+
+      <ThemedText
+        type="smallBold"
+        style={styles.status}
+        themeColor={complete ? undefined : 'textSecondary'}
+        accessibilityLiveRegion="polite"
+      >
+        {status}
+      </ThemedText>
 
       <Button title={t('common.done')} onPress={() => onConfirm(draft)} disabled={!complete} />
     </BottomSheet>
@@ -199,7 +244,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   weekday: {
-    width: `${100 / 7}%`,
+    flex: 1,
     textAlign: 'center',
     fontSize: 12,
     fontWeight: '700',
@@ -207,12 +252,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 16,
+    marginBottom: 8,
   },
   cell: {
-    width: `${100 / 7}%`,
+    flex: 1,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
@@ -234,8 +277,24 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // The left half of the start day while the end is still to pick.
+  halfFill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 17,
+    height: 34,
+    borderTopLeftRadius: 17,
+    borderBottomLeftRadius: 17,
+  },
+  status: {
+    textAlign: 'center',
+    marginBottom: 12,
+    minHeight: 20,
   },
   dayText: {
     fontSize: 15,

@@ -2,6 +2,12 @@ import { usePreferences } from '@/context/PreferencesContext';
 
 export const dictionaries = {
   tr: {
+    dates: {
+      pickStart: 'Başlangıç gününe dokun',
+      pickEnd: 'Şimdi bitiş gününe dokun',
+      pickDay: 'Bir gün seç',
+      oneDay: '1 gün',
+    },
     // Navigation
     tabs: {
       trips: 'Geziler',
@@ -472,7 +478,6 @@ export const dictionaries = {
       description: 'Açıklama',
       dates: 'Tarihler',
       pickDates: 'Başlangıç ve bitiş tarihini seç',
-      datesHint: 'Önce başlangıç, sonra bitiş gününe dokun. Tek günlük gezi için aynı güne iki kez dokun.',
       dayCount: '{n} gün',
       startDate: 'Başlangıç Tarihi (GG.AA.YYYY)',
       endDate: 'Bitiş Tarihi (GG.AA.YYYY)',
@@ -753,6 +758,12 @@ export const dictionaries = {
     },
   },
   en: {
+    dates: {
+      pickStart: 'Tap the first day',
+      pickEnd: 'Now tap the last day',
+      pickDay: 'Pick a day',
+      oneDay: '1 day',
+    },
     // Navigation
     tabs: {
       trips: 'Trips',
@@ -1223,7 +1234,6 @@ export const dictionaries = {
       description: 'Description',
       dates: 'Dates',
       pickDates: 'Choose the start and end dates',
-      datesHint: 'Tap the first day, then the last. For a one-day trip, tap the same day twice.',
       dayCount: '{n} days',
       startDate: 'Start Date (DD.MM.YYYY)',
       endDate: 'End Date (DD.MM.YYYY)',

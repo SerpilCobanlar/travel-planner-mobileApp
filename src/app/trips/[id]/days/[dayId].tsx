@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
-import { formatDayDate } from '@/lib/date';
+import { formatDayLabel } from '@/lib/date';
 import { useAuth } from '@/context/AuthContext';
 import { ReorderablePlanItem } from '@/components/ReorderablePlanItem';
 import { AttachmentList } from '@/components/trip/AttachmentList';
@@ -49,7 +49,7 @@ import { useIsOnline } from '@/lib/network';
 export default function DayDetailScreen() {
   const { id, dayId } = useLocalSearchParams<{ id: string; dayId: string }>();
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const { user } = useAuth();
 
@@ -121,7 +121,9 @@ export default function DayDetailScreen() {
   const loading = tripQuery.isPending || daysQuery.isPending || itemsQuery.isPending;
   // Data on screen (e.g. the copy kept offline, #83) wins over a failed refresh.
   const error =
-    (tripQuery.error && !tripQuery.data) || (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data)
+    (tripQuery.error && !tripQuery.data) ||
+    (daysQuery.error && !daysQuery.data) ||
+    (itemsQuery.error && !itemsQuery.data)
       ? t('item.fetchError')
       : null;
 
@@ -233,13 +235,13 @@ export default function DayDetailScreen() {
         <ThemedText style={styles.tripTitle} type="default" themeColor="textSecondary">
           {trip.title}
         </ThemedText>
-        
+
         <View style={styles.dayTitleRow}>
           <ThemedText style={styles.dayNumber} type="title">
             {t('trip.day')} {day.day_number}
           </ThemedText>
           <ThemedText style={styles.dayDate} type="subtitle" themeColor="textSecondary">
-            {formatDayDate(day.day_date)}
+            {formatDayLabel(day.day_date, language, { long: true })}
           </ThemedText>
         </View>
 
@@ -356,9 +358,7 @@ export default function DayDetailScreen() {
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
         outline={
-          shareOpen && trip
-            ? shareOutline(trip, days, itemsQuery.data ?? [], t, { dayId: day.id, schedule })
-            : null
+          shareOpen && trip ? shareOutline(trip, days, itemsQuery.data ?? [], t, { dayId: day.id, schedule }) : null
         }
         hint={t('share.dayHint')}
       />
@@ -424,13 +424,10 @@ export default function DayDetailScreen() {
             onPress: handleMoveToIdeas,
           }}
         />
-        
+
         {canEdit && items.length > 0 && (
           <View style={[styles.fabContainer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
-            <Button
-              title={t('item.addPlan')}
-              onPress={() => router.push(`/trips/${id}/days/${dayId}/new-item`)}
-            />
+            <Button title={t('item.addPlan')} onPress={() => router.push(`/trips/${id}/days/${dayId}/new-item`)} />
           </View>
         )}
       </View>
@@ -520,5 +517,5 @@ const styles = StyleSheet.create({
     right: 0,
     padding: 16,
     borderTopWidth: 1,
-  }
+  },
 });

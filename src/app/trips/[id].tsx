@@ -8,7 +8,7 @@ import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useAuth } from '@/context/AuthContext';
-import { formatDayRange } from '@/lib/date';
+import { formatDayRangeLabel } from '@/lib/date';
 import { useMyTripRole, useTrip, useTripDays, useTripItems } from '@/lib/queries/trips';
 import { useTripWeather } from '@/lib/queries/weather';
 import { ShareSheet } from '@/components/trip/ShareSheet';
@@ -39,7 +39,7 @@ const PUBLIC_TABS: readonly TripTab[] = ['plan', 'map'];
 export default function TripDetailScreen() {
   const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const { user } = useAuth();
 
@@ -61,7 +61,9 @@ export default function TripDetailScreen() {
   const loading = tripQuery.isPending || daysQuery.isPending;
   // Data on screen (e.g. the copy kept offline, #83) wins over a failed refresh.
   const error =
-    (tripQuery.error && !tripQuery.data) || (daysQuery.error && !daysQuery.data) || (itemsQuery.error && !itemsQuery.data)
+    (tripQuery.error && !tripQuery.data) ||
+    (daysQuery.error && !daysQuery.data) ||
+    (itemsQuery.error && !itemsQuery.data)
       ? t('trip.fetchError')
       : null;
 
@@ -152,7 +154,6 @@ export default function TripDetailScreen() {
     );
   }
 
-
   // "Tonight: X" on each day card; stays aren't counted as plans (#76).
   const stays = staysByDay(allItems, days);
 
@@ -234,7 +235,9 @@ export default function TripDetailScreen() {
               </ThemedText>
             </View>
           ) : null}
-          <ThemedText style={styles.coverDates}>{formatDayRange(trip.start_date, trip.end_date)}</ThemedText>
+          <ThemedText style={styles.coverDates}>
+            {formatDayRangeLabel(trip.start_date, trip.end_date, language)}
+          </ThemedText>
         </View>
       </TripCoverImage>
 

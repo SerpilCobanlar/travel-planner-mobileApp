@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from '@/localization';
-import { formatDayDate } from '@/lib/date';
+import { formatDayLabel } from '@/lib/date';
 import type { TripDay } from '@/lib/queries/trips';
 
 interface DayPickerModalProps {
@@ -31,7 +31,7 @@ export function DayPickerModal({
   extraOption,
 }: DayPickerModalProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose} contentStyle={styles.sheetContent}>
@@ -80,7 +80,7 @@ export function DayPickerModal({
                 {t('trip.day')} {day.day_number}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {formatDayDate(day.day_date)}
+                {formatDayLabel(day.day_date, language)}
                 {day.title ? ` · ${day.title}` : ''}
               </ThemedText>
             </Pressable>

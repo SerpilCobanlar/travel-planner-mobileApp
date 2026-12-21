@@ -14,7 +14,7 @@ import { CATEGORIES, iconForType, isOtherSubtype, otherSubtype, type ItemType } 
 import { getCurrencyOptions } from '@/constants/currencies';
 import { Radii } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayDate } from '@/lib/date';
+import { formatDayLabel, formatDayRangeLabel } from '@/lib/date';
 import { getPickedLocation } from '@/lib/locationStore';
 import { getPickedStop } from '@/lib/stopStore';
 import { stopKindFor, stopLabel, type Stop } from '@/lib/transportRoute';
@@ -76,7 +76,7 @@ export function ReservationForm({
   footer?: React.ReactNode;
 }) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const router = useRouter();
   const [values, setValues] = useState(defaultValues);
   const [errors, setErrors] = useState<ReservationErrors>({});
@@ -258,9 +258,9 @@ export function ReservationForm({
       const nights = daysBetween(values.date, values.endDate);
       const nightsText =
         nights === 1 ? t('reservations.oneNight') : t('reservations.nights').replace('{n}', String(nights));
-      return `${formatDayDate(values.date)} → ${formatDayDate(values.endDate)} · ${nightsText}`;
+      return `${formatDayRangeLabel(values.date, values.endDate, language)} · ${nightsText}`;
     }
-    return values.date ? formatDayDate(values.date) : t('reservations.pickDate');
+    return values.date ? formatDayLabel(values.date, language) : t('reservations.pickDate');
   })();
 
   const color = category ? CATEGORIES[category].color : theme.primary;
@@ -571,6 +571,7 @@ export function ReservationForm({
         title={isStay ? t('reservations.stayDates') : t('reservations.pickDate')}
         hint={isStay ? t('reservations.stayHint') : undefined}
         mode={isStay ? 'range' : 'single'}
+        countUnit="nights"
         minDate={tripStart}
         maxDate={tripEnd}
         value={{ start: values.date, end: isStay ? values.endDate : null }}

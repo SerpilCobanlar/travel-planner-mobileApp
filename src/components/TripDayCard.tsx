@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import type { Database } from '@/types/database.types';
 import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDayDate, formatTime } from '@/lib/date';
+import { formatDayLabel, formatTime } from '@/lib/date';
 import { StayLines } from '@/components/trip/StayLines';
 import type { DayStays } from '@/lib/reservations';
 import { WeatherBadge } from '@/components/trip/Weather';
@@ -25,7 +25,7 @@ interface TripDayCardProps {
 }
 
 export default function TripDayCard({ day, items = [], onPress, stays, weather }: TripDayCardProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
 
   const CardContent = (
@@ -37,11 +37,11 @@ export default function TripDayCard({ day, items = [], onPress, stays, weather }
         <View style={styles.headerRight}>
           {weather ? <WeatherBadge weather={weather} /> : null}
           <ThemedText style={styles.date} type="default" themeColor="textSecondary">
-            {formatDayDate(day.day_date)}
+            {formatDayLabel(day.day_date, language)}
           </ThemedText>
         </View>
       </View>
-      
+
       {/* List and free days say so (#72); planned is the usual kind, so it shows nothing. */}
       {day.mode === 'free' || day.mode === 'list' ? (
         <View style={[styles.modeBadge, { backgroundColor: theme.primarySoft }]}>
@@ -195,5 +195,5 @@ const styles = StyleSheet.create({
   previewMore: {
     fontSize: 12,
     fontStyle: 'italic',
-  }
+  },
 });

@@ -19,7 +19,7 @@ import { useTranslation } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween } from '@/lib/reservations';
 import { addYears } from 'date-fns/addYears';
-import { formatDayDate, toDayString } from '@/lib/date';
+import { formatDayRangeLabel, toDayString } from '@/lib/date';
 import { Radii } from '@/constants/theme';
 import { tripFormSchema, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
 
@@ -33,7 +33,7 @@ interface TripFormProps {
 }
 
 export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: TripFormProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const [serverError, setServerError] = React.useState<string | null>(null);
 
@@ -165,7 +165,7 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
           type={startDate ? 'smallBold' : 'default'}
         >
           {startDate && endDate
-            ? `${formatDayDate(startDate)} → ${formatDayDate(endDate)} · ${t('trip.dayCount').replace('{n}', String(dayCount))}`
+            ? `${formatDayRangeLabel(startDate, endDate, language)} · ${dayCount === 1 ? t('dates.oneDay') : t('trip.dayCount').replace('{n}', String(dayCount))}`
             : t('trip.pickDates')}
         </ThemedText>
         <IconSymbol name="chevron.down" size={18} color={theme.textSecondary} />
@@ -174,7 +174,6 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
       <CalendarSheet
         visible={calendarOpen}
         title={t('trip.dates')}
-        hint={t('trip.datesHint')}
         mode="range"
         allowSameDay
         minDate={startDate && startDate < dateWindow.min ? startDate : dateWindow.min}
