@@ -35,6 +35,8 @@ const MAPPING = {
   'person.2.fill': 'people',
   'calendar': 'calendar',
   'clock': 'time',
+  'timer': 'hourglass',
+  'creditcard': 'wallet',
   'doc.text.image': 'newspaper',
   'xmark': 'close',
   'location.fill': 'locate',

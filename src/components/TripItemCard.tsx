@@ -22,6 +22,13 @@ interface TripItemCardProps {
   onEdit?: (item: TripItem) => void;
   onDelete?: (item: TripItem) => void;
   onShowMap?: (item: TripItem) => void;
+  /**
+   * Tapping the card opens the plan's detail screen (#119). With it the card
+   * drops its edit and delete buttons (they live on that screen) and the
+   * place chip opens the place itself; a move action (e.g. "Add to day" for
+   * an idea) stays.
+   */
+  onPress?: (item: TripItem) => void;
   /** "Move" action (to another day); shown to editors only. */
   onMove?: (item: TripItem) => void;
   /** Rendered at the top right, e.g. a drag handle for reordering. */
@@ -66,6 +73,7 @@ export default function TripItemCard({
   onEdit,
   onDelete,
   onShowMap,
+  onPress,
   onMove,
   dragHandle,
   scheduled,
@@ -122,6 +130,12 @@ export default function TripItemCard({
         </ThemedText>
       </View>
     ) : null}
+    <Pressable
+      onPress={onPress ? () => onPress(item) : undefined}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => pressed && styles.cardPressed}
+    >
     <Card style={styles.card}>
       {scheduled?.conflict ? (
         <View style={[styles.conflict, { backgroundColor: theme.error + '1A' }]}>
@@ -188,19 +202,31 @@ export default function TripItemCard({
       {attachments ? <View style={styles.attachments}>{attachments}</View> : null}
 
       {/* Footer: the place, then the actions as pill buttons */}
-      {(hasLocation || canEdit) && (
+      {(hasLocation || (onPress ? canEdit && onMove : canEdit)) && (
         <View style={[styles.footer, { borderTopColor: theme.border }]}>
           {hasLocation && (
-            <View style={[styles.badge, styles.placeBadge, { backgroundColor: theme.primarySoft }]}>
+            <Pressable
+              onPress={onPress && onShowMap ? () => onShowMap(item) : undefined}
+              disabled={!(onPress && onShowMap)}
+              accessibilityRole={onPress && onShowMap ? 'button' : undefined}
+              accessibilityLabel={onPress && onShowMap ? t('planDetail.showPlace') : undefined}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.badge,
+                styles.placeBadge,
+                { backgroundColor: theme.primarySoft },
+                pressed && styles.pressed,
+              ]}
+            >
               <IconSymbol name="mappin" size={14} color={theme.primary} />
               <ThemedText style={[styles.badgeText, styles.badgeTextShrink, { color: theme.primary }]} numberOfLines={1}>
                 {routeLabel(item) ?? readPlace(item.details)?.name ?? t('item.locationAdded')}
               </ThemedText>
-            </View>
+            </Pressable>
           )}
 
           <View style={styles.actions}>
-            {hasLocation && onShowMap && (
+            {hasLocation && onShowMap && !onPress && (
               <Pressable
                 onPress={() => onShowMap(item)}
                 accessibilityRole="button"
@@ -228,6 +254,8 @@ export default function TripItemCard({
                   </Pressable>
                 )}
 
+                {!onPress && (
+                <>
                 <Pressable
                   onPress={() => onEdit && onEdit(item)}
                   accessibilityRole="button"
@@ -254,12 +282,15 @@ export default function TripItemCard({
                 >
                   <IconSymbol name="trash" size={16} color={theme.error} />
                 </Pressable>
+                </>
+                )}
               </View>
             )}
           </View>
         </View>
       )}
     </Card>
+    </Pressable>
     </>
   );
 }
@@ -268,6 +299,9 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: 8,
     padding: 12,
+  },
+  cardPressed: {
+    opacity: 0.85,
   },
   travelRow: {
     flexDirection: 'row',

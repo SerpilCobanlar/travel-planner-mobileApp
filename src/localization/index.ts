@@ -2,6 +2,25 @@ import { usePreferences } from '@/context/PreferencesContext';
 
 export const dictionaries = {
   tr: {
+    planDetail: {
+      title: 'Plan',
+      ideaTitle: 'Fikir',
+      gone: 'Bu plan artık yok.',
+      where: 'Nerede',
+      inIdeas: 'Fikir havuzunda',
+      when: 'Saat',
+      whenEstimated: 'Saat (tahmini)',
+      cost: 'Tutar',
+      details: 'Bilgiler',
+      notes: 'Notlar',
+      place: 'Konum',
+      showPlace: 'Haritada gör',
+      openInMaps: "Google Maps'te aç",
+      moveToDay: 'Başka güne taşı',
+      moved: 'Plan taşındı',
+      addedToDay: 'Güne eklendi',
+      showLess: 'Daha az göster',
+    },
     dates: {
       pickStart: 'Başlangıç gününe dokun',
       pickEnd: 'Şimdi bitiş gününe dokun',
@@ -758,6 +777,25 @@ export const dictionaries = {
     },
   },
   en: {
+    planDetail: {
+      title: 'Plan',
+      ideaTitle: 'Idea',
+      gone: 'This plan no longer exists.',
+      where: 'Where',
+      inIdeas: 'In the idea pool',
+      when: 'Time',
+      whenEstimated: 'Time (estimated)',
+      cost: 'Cost',
+      details: 'Details',
+      notes: 'Notes',
+      place: 'Place',
+      showPlace: 'Show on map',
+      openInMaps: 'Open in Google Maps',
+      moveToDay: 'Move to another day',
+      moved: 'Plan moved',
+      addedToDay: 'Added to the day',
+      showLess: 'Show less',
+    },
     dates: {
       pickStart: 'Tap the first day',
       pickEnd: 'Now tap the last day',

@@ -17,7 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useTranslation, type TranslationKey } from '@/localization';
 import { useAddIdeaToDay } from '@/lib/queries/ideas';
 import { useTripMembers } from '@/lib/queries/members';
-import { NoRowsAffectedError, useDeleteTripItem, type TripDay, type TripItem } from '@/lib/queries/trips';
+import { NoRowsAffectedError, type TripDay, type TripItem } from '@/lib/queries/trips';
 
 interface IdeasPanelProps {
   tripId: string;
@@ -38,7 +38,6 @@ export function IdeasPanel({ tripId, ideas, days, canEdit, userId }: IdeasPanelP
   const membersQuery = useTripMembers(tripId);
   const usernames = new Map((membersQuery.data ?? []).map((m) => [m.userId, m.username]));
   const addToDay = useAddIdeaToDay(tripId);
-  const deleteItem = useDeleteTripItem(tripId);
 
   const visible = [...ideas]
     .filter((i) => (category ? categoryForType(i.type).key === category : true))
@@ -149,8 +148,8 @@ export function IdeasPanel({ tripId, ideas, days, canEdit, userId }: IdeasPanelP
             canEdit={canEdit}
             // Rows from before #73 have no author; show nothing for them.
             author={item.created_by ? (usernames.get(item.created_by) ?? null) : undefined}
-            onEdit={(i) => router.push(`/trips/${tripId}/ideas/${i.id}/edit`)}
-            onDelete={(i) => deleteItem.mutate(i.id, { onError: (err) => showError(err, 'item.deleteError') })}
+            // The card opens the idea (#119); edit and delete are there.
+            onPress={(i) => router.push(`/trips/${tripId}/items/${i.id}`)}
             onMove={days.length > 0 ? startPlacing : undefined}
             moveLabel={t('ideas.addToDay')}
             moveIcon="plus"

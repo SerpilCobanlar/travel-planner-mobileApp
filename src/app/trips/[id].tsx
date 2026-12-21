@@ -208,7 +208,8 @@ export default function TripDetailScreen() {
 
   return (
     <Screen safeArea="bottom" padded={false}>
-      <Stack.Screen options={{ title: trip.title || t('trip.details'), headerRight }} />
+      {/* The name sits on the cover (#119): in the header a long name hid behind the icons. */}
+      <Stack.Screen options={{ title: '', headerRight }} />
       <ShareSheet
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -227,9 +228,12 @@ export default function TripDetailScreen() {
               </ThemedText>
             </View>
           </View>
+          <ThemedText style={styles.coverTitle} numberOfLines={2}>
+            {trip.title}
+          </ThemedText>
           {trip.destination_name ? (
             <View style={styles.coverRow}>
-              <IconSymbol name="mappin" size={16} color="#FFFFFF" filled />
+              <IconSymbol name="mappin" size={14} color="#FFFFFF" filled />
               <ThemedText style={styles.coverDestination} numberOfLines={1}>
                 {trip.destination_name}
               </ThemedText>
@@ -256,7 +260,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   cover: {
-    height: 170,
+    minHeight: 180,
   },
   coverContent: {
     padding: 16,
@@ -284,11 +288,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  coverTitle: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '900',
+  },
   coverDestination: {
     color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '900',
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700',
     flexShrink: 1,
   },
   coverDates: {

@@ -1,5 +1,7 @@
-import React from 'react';
-import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { LayoutAnimation, Pressable, StyleSheet, View, TouchableOpacity } from 'react-native';
+import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
+import { categoryForType, iconForType } from '@/constants/categories';
 import { Card } from '@/components/ui/Card';
 import { ThemedText } from '@/components/themed-text';
 import type { Database } from '@/types/database.types';
@@ -27,6 +29,13 @@ interface TripDayCardProps {
 export default function TripDayCard({ day, items = [], onPress, stays, weather }: TripDayCardProps) {
   const { t, language } = useTranslation();
   const theme = useTheme();
+  // "+6 more" opens the card to show every plan of the day (#119).
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, 3);
+  const toggle = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded((v) => !v);
+  };
 
   const CardContent = (
     <Card style={styles.card}>
@@ -73,13 +82,20 @@ export default function TripDayCard({ day, items = [], onPress, stays, weather }
         </View>
       ) : (
         <View style={[styles.previewContainer, { borderColor: theme.border }]}>
-          {items.slice(0, 3).map((item) => {
+          {shown.map((item) => {
             const timeStr = formatTime(item.start_at);
+            const category = categoryForType(item.type);
+            // The category icon, not a bullet; a fixed time follows it (#119).
             return (
               <View key={item.id} style={styles.previewItem}>
-                <ThemedText style={[styles.previewTime, { color: theme.primary }]} type="smallBold">
-                  {timeStr || '•'}
-                </ThemedText>
+                <View style={[styles.previewIcon, { backgroundColor: category.color + '1F' }]}>
+                  <CategoryIconView icon={iconForType(item.type)} size={12} color={category.color} filled />
+                </View>
+                {timeStr ? (
+                  <ThemedText style={[styles.previewTime, { color: theme.primary }]} type="smallBold">
+                    {timeStr}
+                  </ThemedText>
+                ) : null}
                 <ThemedText style={styles.previewTitle} type="small" numberOfLines={1}>
                   {item.title}
                 </ThemedText>
@@ -94,9 +110,20 @@ export default function TripDayCard({ day, items = [], onPress, stays, weather }
             </ThemedText>
 
             {items.length > 3 && (
-              <ThemedText style={styles.previewMore} type="small" themeColor="textSecondary">
-                {t('item.planCountMore').replace('{count}', (items.length - 3).toString())}
-              </ThemedText>
+              <Pressable
+                onPress={toggle}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}
+              >
+                <ThemedText style={[styles.previewMore, { color: theme.primary }]} type="smallBold">
+                  {expanded
+                    ? t('planDetail.showLess')
+                    : t('item.planCountMore').replace('{count}', (items.length - 3).toString())}
+                </ThemedText>
+                <IconSymbol name={expanded ? 'chevron.up' : 'chevron.down'} size={14} color={theme.primary} />
+              </Pressable>
             )}
           </View>
         </View>
@@ -174,8 +201,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  previewIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   previewTime: {
-    width: 40,
     fontSize: 12,
   },
   previewTitle: {
@@ -194,6 +227,13 @@ const styles = StyleSheet.create({
   },
   previewMore: {
     fontSize: 12,
-    fontStyle: 'italic',
+  },
+  moreButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });
