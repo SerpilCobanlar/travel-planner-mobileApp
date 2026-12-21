@@ -10,8 +10,11 @@ import { combineDayAndTime, formatTime } from '@/lib/date';
 import {
   CATEGORIES,
   categoryForType,
+  CUSTOM_TYPE_MAX_LENGTH,
   ITEM_TYPES,
   isItemType,
+  isOtherSubtype,
+  readCustomType,
   RESERVATION_CATEGORIES,
   SECRET_FIELDS,
   type FieldKey,
@@ -24,8 +27,6 @@ export { ITEM_TYPES, type ItemType };
 export const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FIELD_MAX_LENGTH = 80;
 
-/** Duration chips in minutes ("half day" 4 h, "full day" 8 h). */
-export const DURATION_PRESETS = [30, 60, 90, 120, 240, 480] as const;
 export const MAX_DURATION_MINUTES = 1440;
 
 /** '' → null; accepts "12,50" or "12.50". NaN for anything else. */
@@ -40,6 +41,8 @@ export type ItemFieldValues = Partial<Record<FieldKey, string | boolean>>;
 export const tripItemFormSchema = z
   .object({
     type: z.enum(ITEM_TYPES),
+    // #117: the name typed for an "other" subtype; kept only for those.
+    customType: z.string().trim().max(CUSTOM_TYPE_MAX_LENGTH, 'item.fieldTooLong'),
     title: z.string().trim().min(2, 'item.titleTooShort').max(120, 'item.titleTooShort'),
     notes: z.string().trim(),
     cost: z.string().refine((v) => !Number.isNaN(parseCost(v)), 'item.negativeCost'),
@@ -96,6 +99,7 @@ export type TripItemFormOutput = z.output<typeof tripItemFormSchema>;
 
 export const emptyTripItemForm: TripItemFormValues = {
   type: 'place',
+  customType: '',
   title: '',
   notes: '',
   cost: '',
@@ -154,6 +158,7 @@ export function readFields(details: unknown): ItemFieldValues {
 export function tripItemRowToForm(row: TripItemRowLike, secretFields: ItemFieldValues = {}): TripItemFormValues {
   return {
     type: isItemType(row.type) ? row.type : 'place',
+    customType: readCustomType(row.type, row.details) ?? '',
     title: row.title,
     notes: row.notes ?? '',
     cost: row.cost !== null ? String(row.cost) : '',
@@ -199,8 +204,15 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | 
     Object.entries(cleanFields(values.type, values.fields)).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey))
   );
 
-  const { place: _place, fields: _fields, reservation: _reservation, ...otherDetails } = asObject(previousDetails);
+  const {
+    place: _place,
+    fields: _fields,
+    reservation: _reservation,
+    customType: _customType,
+    ...otherDetails
+  } = asObject(previousDetails);
   const details: Record<string, unknown> = { ...otherDetails };
+  if (isOtherSubtype(values.type) && values.customType) details.customType = values.customType;
   if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(fields).length > 0) details.fields = fields;
   // Ideas aren't in the Reservations tab; one becomes a reservation once it's in a day.

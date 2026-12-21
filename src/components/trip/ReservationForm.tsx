@@ -1,4 +1,4 @@
-import { RelativePathString, useFocusEffect, useRouter } from 'expo-router';
+import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +10,14 @@ import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import { SelectField } from '@/components/ui/SelectField';
 import { TextInput } from '@/components/ui/TextInput';
 import { TimePickerField } from '@/components/ui/TimePickerField';
-import { CATEGORIES, iconForType, isOtherSubtype, otherSubtype, type ItemType } from '@/constants/categories';
+import {
+  CATEGORIES,
+  CUSTOM_TYPE_MAX_LENGTH,
+  iconForType,
+  isOtherSubtype,
+  otherSubtype,
+  type ItemType,
+} from '@/constants/categories';
 import { getCurrencyOptions } from '@/constants/currencies';
 import { Radii } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -78,6 +85,8 @@ export function ReservationForm({
   const theme = useTheme();
   const { t, language } = useTranslation();
   const router = useRouter();
+  // The screen's trip: the location picker opens at its destination (#116).
+  const { id: tripId } = useLocalSearchParams<{ id?: string }>();
   const [values, setValues] = useState(defaultValues);
   const [errors, setErrors] = useState<ReservationErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -86,6 +95,13 @@ export function ReservationForm({
   const [moreOpen, setMoreOpen] = useState(() => !!defaultValues.notes || !!defaultValues.cost);
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
+  // The title we filled in from a picked place; another place replaces it (#116).
+  const placeTitle = useRef<string | null>(null);
+  // Picking a kind saves it as its "other" without selecting that chip; once
+  // "Other" is tapped (or it was named before), it asks for a name (#117).
+  const [otherPicked, setOtherPicked] = useState(
+    () => !!defaultValues.type && isOtherSubtype(defaultValues.type) && !!defaultValues.customType.trim()
+  );
 
   const category = reservationCategory(values) as ReservationCategory | null;
   const isStay = category === 'stay';
@@ -119,8 +135,14 @@ export function ReservationForm({
       const picked = getPickedLocation();
       if (!picked) return;
       setValues((v) => {
-        const fillTitle = picked.name && (!v.title.trim() || v.title === autoTitle.current);
-        if (fillTitle) autoTitle.current = null;
+        const fillTitle =
+          picked.name &&
+          !picked.isAddress &&
+          (!v.title.trim() || v.title === autoTitle.current || v.title === placeTitle.current);
+        if (fillTitle) {
+          autoTitle.current = null;
+          placeTitle.current = picked.name!;
+        }
         return {
           ...v,
           latitude: picked.lat,
@@ -209,13 +231,16 @@ export function ReservationForm({
     const has = values.latitude !== null && values.longitude !== null;
     router.push({
       pathname: '/trips/location-picker' as RelativePathString,
-      params: has
-        ? {
-            lat: String(values.latitude),
-            lng: String(values.longitude),
-            ...(values.placeName ? { name: values.placeName, address: values.placeAddress ?? '' } : {}),
-          }
-        : {},
+      params: {
+        ...(tripId ? { tripId } : {}),
+        ...(has
+          ? {
+              lat: String(values.latitude),
+              lng: String(values.longitude),
+              ...(values.placeName ? { name: values.placeName, address: values.placeAddress ?? '' } : {}),
+            }
+          : {}),
+      },
     });
   };
 
@@ -283,7 +308,11 @@ export function ReservationForm({
           return (
             <Pressable
               key={key}
-              onPress={() => selectType(otherSubtype(key))}
+              onPress={() => {
+                if (category === key) return;
+                setOtherPicked(false);
+                selectType(otherSubtype(key));
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected }}
               style={({ pressed }) => [
@@ -310,12 +339,15 @@ export function ReservationForm({
           {/* Subtype */}
           <View style={[styles.subtypes, { backgroundColor: color + '12', borderColor: color + '40' }]}>
             {SUBTYPES[category].map((type) => {
-              const selected = values.type === type && !isOtherSubtype(type);
               const other = isOtherSubtype(type);
+              const selected = values.type === type && (!other || otherPicked);
               return (
                 <TouchableOpacity
                   key={type}
-                  onPress={() => selectType(type)}
+                  onPress={() => {
+                    setOtherPicked(other);
+                    selectType(type);
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   style={[
@@ -341,6 +373,19 @@ export function ReservationForm({
               );
             })}
           </View>
+
+          {/* "Other": name it (#117); the card shows this name. */}
+          {otherPicked && values.type && isOtherSubtype(values.type) && (
+            <>
+              <ThemedText style={styles.label}>{t('item.customType')}</ThemedText>
+              <TextInput
+                value={values.customType}
+                onChangeText={(customType) => set({ customType })}
+                placeholder={t('item.customTypePlaceholder')}
+                maxLength={CUSTOM_TYPE_MAX_LENGTH}
+              />
+            </>
+          )}
 
           {/* Title */}
           <ThemedText style={styles.label}>{t('item.title')}</ThemedText>

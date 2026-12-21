@@ -17,7 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { DayPickerModal } from '@/components/DayPickerModal';
 import { showDialog } from '@/components/ui/Dialog';
 import { CategoryIconView, IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
-import { CATEGORIES, CATEGORY_ORDER, categoryForType, iconForType, type CategoryKey } from '@/constants/categories';
+import { CATEGORIES, CATEGORY_ORDER, categoryForType, iconForType, readCustomType, type CategoryKey } from '@/constants/categories';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation, type TranslationKey } from '@/localization';
 import { directionsUrl, openGoogleMaps, placeUrl, type GoogleTravelMode } from '@/lib/googleMaps';
@@ -206,7 +206,7 @@ export function TripMapPanel({ tripId, items, days, canEdit }: TripMapPanelProps
           <View style={[styles.badge, { backgroundColor: cat.color + '1F' }]}>
             <CategoryIconView icon={iconForType(item.type)} size={14} color={cat.color} filled />
             <ThemedText style={[styles.badgeText, { color: cat.color }]}>
-              {t(`item.types.${item.type}` as TranslationKey)}
+              {readCustomType(item.type, item.details) ?? t(`item.types.${item.type}` as TranslationKey)}
             </ThemedText>
           </View>
           <ThemedText type="small" themeColor="textSecondary" style={styles.cardWhen}>

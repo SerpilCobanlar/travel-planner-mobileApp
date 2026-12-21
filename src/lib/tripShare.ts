@@ -41,6 +41,9 @@ const CATEGORY_EMOJI: Record<CategoryKey, string> = {
 const TYPE_EMOJI: Record<string, string> = {
   flight: '✈️',
   train: '🚆',
+  metro: '🚇',
+  taxi: '🚕',
+  bicycle: '🚲',
   ferry: '⛴️',
   car: '🚗',
   walk: '🚶',
