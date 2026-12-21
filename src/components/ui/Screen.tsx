@@ -1,7 +1,17 @@
-import React from 'react';
+import React, { createContext, useContext, useRef } from 'react';
 import { ScrollView, StyleSheet, View, ViewStyle, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * Lets content inside a scrollable Screen scroll it, e.g. a form bringing an
+ * invalid field at the top back into view. A no-op outside a scrollable Screen.
+ */
+const ScreenScrollContext = createContext<(y: number) => void>(() => {});
+
+export function useScreenScrollTo() {
+  return useContext(ScreenScrollContext);
+}
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -26,6 +36,7 @@ export function Screen({
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView>(null);
 
   const content = (
     <View style={[
@@ -46,6 +57,8 @@ export function Screen({
     }
   ];
 
+  const scrollTo = (y: number) => scrollRef.current?.scrollTo({ y, animated: true });
+
   if (scrollable) {
     return (
       <View style={wrapperStyle}>
@@ -54,10 +67,11 @@ export function Screen({
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
           >
-            {content}
+            <ScreenScrollContext.Provider value={scrollTo}>{content}</ScreenScrollContext.Provider>
           </ScrollView>
         </KeyboardAvoidingView>
       </View>

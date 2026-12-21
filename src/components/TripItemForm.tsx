@@ -15,6 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import {
   CATEGORIES,
+  CUSTOM_TYPE_MAX_LENGTH,
   PLAN_CATEGORY_ORDER,
   categoryForType,
   FIXED_TIME_SUBTYPES,
@@ -38,10 +39,9 @@ import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { getCurrencyOptions } from '@/constants/currencies';
 import { getPickedLocation } from '@/lib/locationStore';
+import { DurationField } from '@/components/ui/DurationField';
+import { useScreenScrollTo } from '@/components/ui/Screen';
 import {
-  DURATION_PRESETS,
-  formatDuration,
-  MAX_DURATION_MINUTES,
   parseCost,
   tripItemFormSchema,
   TripItemFormOutput,
@@ -80,16 +80,17 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
   const theme = useTheme();
   const [serverError, setServerError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(() => hasDetails(defaultValues));
-  const [customDuration, setCustomDuration] = useState(
-    () =>
-      defaultValues.durationMinutes !== null &&
-      !(DURATION_PRESETS as readonly number[]).includes(defaultValues.durationMinutes)
-  );
+  const scrollTo = useScreenScrollTo();
   const isEdit = defaultValues.title !== '';
-  // Chips show only what the user picked. A new plan starts with nothing selected
-  // (it is saved as "place" if no category is picked), and picking a category
-  // doesn't preselect its "other" subtype, so a subtype never looks chosen by itself.
+  // Chips show only what the user picked. A new plan starts with nothing
+  // selected and can't be saved until a category is picked (#117); picking a
+  // category doesn't preselect its "other" subtype, so a subtype never looks
+  // chosen by itself.
   const [categoryPicked, setCategoryPicked] = useState(isEdit);
+  const [categoryMissing, setCategoryMissing] = useState(false);
+  // "Note" is no longer offered (#117); a plan that already is one keeps its chip.
+  const categoryOrder: CategoryKey[] =
+    isEdit && categoryForType(defaultValues.type).key === 'note' ? [...PLAN_CATEGORY_ORDER, 'note'] : PLAN_CATEGORY_ORDER;
   const [subtypePicked, setSubtypePicked] = useState(isEdit);
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
@@ -176,6 +177,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
   const selectCategory = (key: CategoryKey) => {
     if (categoryPicked && key === category.key) return;
     setCategoryPicked(true);
+    setCategoryMissing(false);
     setSubtypePicked(false);
     // Until a subtype is picked the plan is saved as the category's "other".
     selectSubtype(otherSubtype(key));
@@ -186,11 +188,9 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     setValue('fixedTime', fixed, { shouldDirty: true });
   };
 
-  const selectDuration = (minutes: number) => {
+  const selectDuration = (minutes: number | null) => {
     timeModeTouched.current = true;
-    setCustomDuration(false);
-    // Tapping the selected chip again clears it.
-    setValue('durationMinutes', durationMinutes === minutes ? null : minutes, { shouldDirty: true });
+    setValue('durationMinutes', minutes, { shouldDirty: true, shouldValidate: true });
   };
 
   const openLocationPicker = () => {
@@ -213,12 +213,22 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     setValue('placeAddress', null, { shouldDirty: true });
   };
 
+  // The category is at the top of the form: show its error there and scroll up.
+  const flagMissingCategory = () => {
+    if (categoryPicked) return false;
+    setCategoryMissing(true);
+    scrollTo(0);
+    return true;
+  };
+
   // Show the hidden section when one of its fields is invalid.
   const onInvalid = (formErrors: FieldErrors<TripItemFormValues>) => {
     if (DETAIL_FIELDS.some((key) => formErrors[key])) setDetailsOpen(true);
+    flagMissingCategory();
   };
 
   const submit = handleSubmit(async (values) => {
+    if (flagMissingCategory()) return;
     setServerError(null);
     try {
       await onSubmit(values);
@@ -298,7 +308,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       {/* Category */}
       <ThemedText style={styles.label}>{t('item.category')}</ThemedText>
       <View style={styles.chipsWrap}>
-        {PLAN_CATEGORY_ORDER.map((key) => {
+        {categoryOrder.map((key) => {
           const item = CATEGORIES[key];
           const selected = categoryPicked && key === category.key;
           return (
@@ -317,6 +327,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
           );
         })}
       </View>
+      <FieldError message={categoryMissing ? 'item.categoryRequired' : undefined} />
 
       {/* Subtype */}
       {categoryPicked && category.subtypes.length > 1 && (
@@ -355,6 +366,27 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
               );
             })}
           </View>
+
+          {/* "Other": name it (#117); the card shows this name. */}
+          {subtypePicked && isOtherSubtype(type) && (
+            <View style={styles.customType}>
+              <ThemedText style={styles.label}>{t('item.customType')}</ThemedText>
+              <Controller
+                control={control}
+                name="customType"
+                render={({ field }) => (
+                  <TextInput
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onBlur={field.onBlur}
+                    placeholder={t('item.customTypePlaceholder')}
+                    maxLength={CUSTOM_TYPE_MAX_LENGTH}
+                  />
+                )}
+              />
+              <FieldError message={errors.customType?.message} />
+            </View>
+          )}
         </View>
       )}
 
@@ -478,56 +510,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
           </View>
         ) : (
           <>
-            <View style={styles.chipsWrap}>
-              {DURATION_PRESETS.map((minutes) => {
-                const selected = !customDuration && durationMinutes === minutes;
-                const label =
-                  minutes === 240 ? t('item.halfDay') : minutes === 480 ? t('item.fullDay') : formatDuration(minutes, t);
-                return (
-                  <TouchableOpacity
-                    key={minutes}
-                    style={[styles.subChip, chipStyle(selected, theme.primary)]}
-                    onPress={() => selectDuration(minutes)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                  >
-                    <ThemedText style={[styles.subChipText, { color: selected ? theme.onPrimary : theme.text }]}>
-                      {label}
-                    </ThemedText>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[styles.subChip, chipStyle(customDuration, theme.primary)]}
-                onPress={() => {
-                  timeModeTouched.current = true;
-                  setCustomDuration(true);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: customDuration }}
-              >
-                <ThemedText style={[styles.subChipText, { color: customDuration ? theme.onPrimary : theme.text }]}>
-                  {t('item.customDuration')}
-                </ThemedText>
-              </TouchableOpacity>
-            </View>
-            {customDuration && (
-              <View style={styles.customDuration}>
-                <ThemedText style={styles.label}>{t('item.durationInMinutes')}</ThemedText>
-                <TextInput
-                  value={durationMinutes !== null ? String(durationMinutes) : ''}
-                  onChangeText={(text) => {
-                    const digits = text.replace(/\D/g, '').slice(0, 4);
-                    setValue('durationMinutes', digits ? Math.min(Number(digits), MAX_DURATION_MINUTES) : null, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    });
-                  }}
-                  placeholder="45"
-                  keyboardType="number-pad"
-                />
-              </View>
-            )}
+            <DurationField value={durationMinutes} onChange={selectDuration} />
             <FieldError message={errors.durationMinutes?.message} />
           </>
         )}
@@ -772,8 +755,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     opacity: 0.8,
   },
-  customDuration: {
-    marginTop: -4,
+  customType: {
+    marginTop: 12,
   },
   detailsHeader: {
     flexDirection: 'row',

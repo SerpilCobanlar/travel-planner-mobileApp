@@ -8,7 +8,10 @@
  */
 import {
   categoryForType,
+  CUSTOM_TYPE_MAX_LENGTH,
   isItemType,
+  isOtherSubtype,
+  readCustomType,
   SECRET_FIELDS,
   type CategoryKey,
   type FieldKey,
@@ -31,6 +34,8 @@ import type { Json } from '@/types/database.types';
 
 export type ReservationFormValues = {
   type: ItemType | null;
+  /** #117: the name typed for an "other" subtype; kept only for those. */
+  customType: string;
   title: string;
   /** The day it happens; a stay's check-in date. */
   date: string | null;
@@ -57,6 +62,7 @@ export type ReservationErrors = Partial<Record<'type' | 'title' | 'date' | 'star
 
 export const emptyReservationForm: ReservationFormValues = {
   type: null,
+  customType: '',
   title: '',
   date: null,
   endDate: null,
@@ -113,6 +119,7 @@ export function rowToReservationForm(
   const route = isTransport ? readRoute(item.details) : { from: null, to: null };
   return {
     type: isItemType(item.type) ? item.type : null,
+    customType: readCustomType(item.type, item.details) ?? '',
     title: item.title,
     date: day.day_date,
     endDate: isStay ? stay.checkOutDate : null,
@@ -153,8 +160,18 @@ export function toReservationRow(values: ReservationFormValues, days: TripDay[],
     Object.entries(all).filter(([key]) => SECRET_FIELDS.has(key as FieldKey))
   ) as ItemFieldValues;
 
-  const { place: _p, fields: _f, reservation: _r, stay: _s, route: _rt, ...other } = asObject(previousDetails);
+  const {
+    place: _p,
+    fields: _f,
+    reservation: _r,
+    stay: _s,
+    route: _rt,
+    customType: _ct,
+    ...other
+  } = asObject(previousDetails);
   const details: Record<string, unknown> = { ...other, reservation: true };
+  const customType = values.customType.trim().slice(0, CUSTOM_TYPE_MAX_LENGTH);
+  if (isOtherSubtype(type) && customType) details.customType = customType;
   if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(publicFields).length > 0) details.fields = publicFields;
   if (isTransport && (values.from || values.to)) details.route = { from: values.from, to: values.to };

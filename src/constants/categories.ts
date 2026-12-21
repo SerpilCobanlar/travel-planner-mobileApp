@@ -68,7 +68,7 @@ const mciSolid = (name: string): CategoryIcon => ({ family: 'mci', filled: name,
 
 /** Every value `trip_items.type` may hold. */
 export const ITEM_TYPES = [
-  'flight', 'bus', 'train', 'car', 'ferry', 'walk', 'transport',
+  'flight', 'bus', 'train', 'metro', 'taxi', 'car', 'bicycle', 'ferry', 'walk', 'transport',
   'breakfast', 'lunch', 'dinner', 'cafe', 'snack', 'bar', 'restaurant',
   'museum', 'historic', 'nature', 'shopping', 'viewpoint', 'place',
   'concert', 'theater', 'workshop', 'tour', 'activity',
@@ -83,7 +83,7 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
     key: 'transport',
     color: '#0E8F96',
     icon: ion('airplane'),
-    subtypes: ['flight', 'bus', 'train', 'car', 'ferry', 'walk', 'transport'],
+    subtypes: ['flight', 'bus', 'train', 'metro', 'taxi', 'car', 'bicycle', 'ferry', 'walk', 'transport'],
     fields: [
       { key: 'company', kind: 'text' },
       { key: 'number', kind: 'text' },
@@ -152,15 +152,23 @@ export const CATEGORY_ORDER: CategoryKey[] = ['transport', 'food', 'sight', 'eve
 /**
  * Categories in the plan form. Stays aren't plans in the day's flow (#76):
  * they are added as reservations and show as check-in, tonight and check-out.
+ * "Note" isn't offered for new plans any more (#117): the to-do list (#79)
+ * and each plan's notes cover it. Existing notes still show and can be edited.
  */
-export const PLAN_CATEGORY_ORDER: CategoryKey[] = CATEGORY_ORDER.filter((key) => key !== 'stay');
+export const PLAN_CATEGORY_ORDER: CategoryKey[] = CATEGORY_ORDER.filter((key) => key !== 'stay' && key !== 'note');
+
+/** Longest name typed for an "other" subtype (#117). */
+export const CUSTOM_TYPE_MAX_LENGTH = 40;
 
 /** Subtype icons where they say more than the category icon. */
 const SUBTYPE_ICONS: Partial<Record<ItemType, CategoryIcon>> = {
   flight: ion('airplane'),
   bus: ion('bus'),
   train: ion('train'),
+  metro: ion('subway'),
+  taxi: mciSolid('taxi'),
   car: ion('car'),
+  bicycle: ion('bicycle'),
   ferry: ion('boat'),
   walk: ion('walk'),
   breakfast: mciSolid('food-croissant'),
@@ -266,6 +274,19 @@ export function otherSubtype(category: CategoryKey): ItemType {
 
 export function isOtherSubtype(type: ItemType): boolean {
   return otherSubtype(TYPE_TO_CATEGORY[type]) === type;
+}
+
+/**
+ * `details.customType` (#117): the name typed for an "other" subtype, e.g.
+ * "Spa" or "Cable car". Ignored once the plan has a named subtype.
+ */
+export function readCustomType(type: string, details: unknown): string | null {
+  if (!isItemType(type) || !isOtherSubtype(type)) return null;
+  const value =
+    details && typeof details === 'object' && !Array.isArray(details)
+      ? (details as Record<string, unknown>).customType
+      : null;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
 /** The most specific icon for an item type: its subtype icon, else its category icon. */

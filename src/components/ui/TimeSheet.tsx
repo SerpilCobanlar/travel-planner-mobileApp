@@ -22,16 +22,18 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 
 /** One scrolling column that snaps to a row; the middle row is the value. */
-function Wheel({
+export function Wheel({
   values,
   value,
   onChange,
   label,
+  format = pad2,
 }: {
   values: number[];
   value: number;
   onChange: (v: number) => void;
   label: string;
+  format?: (v: number) => string;
 }) {
   const theme = useTheme();
   const ref = useRef<ScrollView>(null);
@@ -54,7 +56,7 @@ function Wheel({
   };
 
   return (
-    <View style={styles.wheel} accessibilityLabel={label} accessibilityValue={{ text: pad2(value) }}>
+    <View style={wheelStyles.wheel} accessibilityLabel={label} accessibilityValue={{ text: format(value) }}>
       <ScrollView
         ref={ref}
         showsVerticalScrollIndicator={false}
@@ -76,16 +78,16 @@ function Wheel({
                 settled.current = v;
                 onChange(v);
               }}
-              style={styles.item}
+              style={wheelStyles.item}
             >
               <ThemedText
                 style={[
-                  styles.itemText,
+                  wheelStyles.itemText,
                   { color: selected ? theme.text : theme.textSecondary },
-                  selected && styles.itemSelected,
+                  selected && wheelStyles.itemSelected,
                 ]}
               >
-                {pad2(v)}
+                {format(v)}
               </ThemedText>
             </Pressable>
           );
@@ -128,11 +130,11 @@ export function TimeSheet({
 
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose}>
-      <View style={styles.wheels}>
+      <View style={wheelStyles.wheels}>
         {/* The band behind the chosen row. */}
-        <View pointerEvents="none" style={[styles.band, { backgroundColor: theme.primarySoft }]} />
+        <View pointerEvents="none" style={[wheelStyles.band, { backgroundColor: theme.primarySoft }]} />
         <Wheel values={HOURS} value={draft[0]} onChange={(h) => setDraft(([, m]) => [h, m])} label={t('common.hour')} />
-        <ThemedText style={styles.colon}>:</ThemedText>
+        <ThemedText style={wheelStyles.colon}>:</ThemedText>
         <Wheel
           values={MINUTES}
           value={draft[1]}
@@ -145,7 +147,7 @@ export function TimeSheet({
   );
 }
 
-const styles = StyleSheet.create({
+export const wheelStyles = StyleSheet.create({
   wheels: {
     flexDirection: 'row',
     alignItems: 'center',

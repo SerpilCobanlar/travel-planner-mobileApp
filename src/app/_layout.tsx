@@ -17,6 +17,8 @@ import {
   Nunito_800ExtraBold,
   Nunito_900Black,
 } from '@expo-google-fonts/nunito';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -41,6 +43,10 @@ function RootLayoutNav() {
   const { t } = useTranslation();
   const userId = session?.user.id;
   const [fontsLoaded, fontError] = useFonts({
+    // Icon fonts too (#117): loaded on first use otherwise, and in a dev build
+    // that download from Metro crashed the app when the connection dropped.
+    ...Ionicons.font,
+    ...MaterialCommunityIcons.font,
     Nunito_400Regular,
     Nunito_500Medium,
     Nunito_600SemiBold,

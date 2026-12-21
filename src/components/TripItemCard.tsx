@@ -4,7 +4,7 @@ import { showDialog } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { ThemedText } from '@/components/themed-text';
 import { CategoryIconView, IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
-import { categoryForType, iconForType } from '@/constants/categories';
+import { categoryForType, iconForType, readCustomType } from '@/constants/categories';
 import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
@@ -79,9 +79,8 @@ export default function TripItemCard({
   const { t } = useTranslation();
   const theme = useTheme();
 
-  // Try to translate type, fallback to raw string
-  const typeTranslationKey = `item.types.${item.type}` as TranslationKey;
-  const translatedType = t(typeTranslationKey);
+  // The name typed for an "other" subtype (#117), else the subtype's name.
+  const translatedType = readCustomType(item.type, item.details) ?? t(`item.types.${item.type}` as TranslationKey);
 
   const category = categoryForType(item.type);
   const hasLocation = item.latitude !== null && item.longitude !== null;
