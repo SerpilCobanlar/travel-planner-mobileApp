@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabaseClient';
@@ -14,10 +14,12 @@ import { TextInput } from '@/components/ui/TextInput';
 import { Button } from '@/components/ui/Button';
 import { FieldError } from '@/components/ui/FieldError';
 import { ThemedText } from '@/components/themed-text';
+import { PasswordRequirements } from '@/components/ui/PasswordRequirements';
+import { isWeakPasswordError, newPasswordSchema } from '@/lib/validation/password';
 
 const schema = z
   .object({
-    password: z.string().min(8, 'auth.passwordLength'),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((v) => v.password === v.confirmPassword, {
@@ -64,13 +66,20 @@ export default function ResetPasswordScreen() {
     resolver: zodResolver(schema),
     defaultValues: { password: '', confirmPassword: '' },
   });
+  const password = useWatch({ control, name: 'password' });
 
   const submit = handleSubmit(async ({ password }) => {
     setServerError(null);
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
       console.error('RESET_PASSWORD_UPDATE_ERROR', error);
-      setServerError(error.message.toLowerCase().includes('different') ? t('auth.passwordSameAsOld') : t('auth.error'));
+      setServerError(
+        isWeakPasswordError(error)
+          ? t('auth.passwordRules')
+          : error.message.toLowerCase().includes('different')
+            ? t('auth.passwordSameAsOld')
+            : t('auth.error')
+      );
       return;
     }
     setDone(true);
@@ -122,6 +131,7 @@ export default function ResetPasswordScreen() {
                 />
               )}
             />
+            <PasswordRequirements password={password} showErrors={!!errors.password} />
             <FieldError message={errors.password?.message} />
 
             <Controller
