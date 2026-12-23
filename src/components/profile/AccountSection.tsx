@@ -2,9 +2,9 @@
  * The top of the profile screen (#86): photo, username, email and password,
  * each changed in its own bottom sheet.
  */
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/Avatar';
@@ -22,7 +22,6 @@ import { supabase } from '@/lib/supabaseClient';
 import { useMyProfile } from '@/lib/queries/profile';
 import {
   ProfileError,
-  cancelEmailChange,
   changeEmail,
   changePassword,
   pickAvatar,
@@ -43,7 +42,6 @@ export function AccountSection() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { data: profile } = useMyProfile(user?.id);
-  const params = useLocalSearchParams<{ email?: string }>();
 
   const [sheet, setSheetState] = useState<Sheet>(null);
   // Bumped on every open, as the forms' key, so each opens empty.
@@ -58,10 +56,18 @@ export function AccountSection() {
   const errorText = (e: unknown) =>
     t(`profile.errors.${e instanceof ProfileError ? e.reason : 'failed'}` as TranslationKey);
 
-  // Opened from an email change link: load the user again so the new address shows.
+  // The confirmation links are opened in the mail app or the browser, so the
+  // app isn't told when the address changes. The saved session keeps the old
+  // address until it is refreshed: refresh it whenever the profile is shown
+  // and when the app comes back to the front, so the new address shows.
+  const refreshUser = useCallback(() => {
+    supabase.auth.refreshSession().catch(() => undefined);
+  }, []);
+  useFocusEffect(refreshUser);
   useEffect(() => {
-    if (params.email === 'changed') void supabase.auth.refreshSession();
-  }, [params.email]);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && refreshUser());
+    return () => sub.remove();
+  }, [refreshUser]);
 
   if (!user) return null;
   const pendingEmail = user.new_email || null;
@@ -97,23 +103,6 @@ export function AccountSection() {
             showDialog(t('auth.error'), errorText(e));
           } finally {
             setPhotoBusy(false);
-          }
-        },
-      },
-    ]);
-  };
-
-  const cancelPending = () => {
-    showDialog(t('profile.emailCancelTitle'), t('profile.emailCancelText').replace('{email}', pendingEmail ?? ''), [
-      { text: t('trip.cancel'), style: 'cancel' },
-      {
-        text: t('profile.emailCancel'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await cancelEmailChange(user.email ?? '');
-          } catch (e) {
-            showDialog(t('auth.error'), errorText(e));
           }
         },
       },
@@ -177,9 +166,9 @@ export function AccountSection() {
             <ThemedText type="small" style={styles.pendingText}>
               {t('profile.emailPending').replace('{email}', pendingEmail)}
             </ThemedText>
-            <Pressable onPress={cancelPending} accessibilityRole="button" hitSlop={8}>
+            <Pressable onPress={() => setSheet('email')} accessibilityRole="button" hitSlop={8}>
               <ThemedText type="smallBold" style={{ color: theme.primary }}>
-                {t('profile.emailCancel')}
+                {t('profile.emailOther')}
               </ThemedText>
             </Pressable>
           </View>
@@ -215,6 +204,7 @@ export function AccountSection() {
         key={`email-${openCount}`}
         visible={sheet === 'email'}
         current={user.email ?? ''}
+        pending={pendingEmail}
         onClose={() => setSheet(null)}
         onSave={async (value) => {
           await changeEmail(user.email, value);
@@ -336,7 +326,8 @@ function EmailSheet({
   onClose,
   onSave,
   errorText,
-}: SaveSheetProps & { current: string; onSave: (value: string) => Promise<void> }) {
+  pending,
+}: SaveSheetProps & { current: string; pending: string | null; onSave: (value: string) => Promise<void> }) {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
   const { saving, error, run } = useSaving(onClose, errorText);
@@ -346,7 +337,10 @@ function EmailSheet({
       scrollable
       visible={visible}
       title={t('profile.emailTitle')}
-      hint={t('profile.emailHint').replace('{email}', current)}
+      hint={
+        t('profile.emailHint').replace('{email}', current) +
+        (pending ? ' ' + t('profile.emailReplaceHint').replace('{email}', pending) : '')
+      }
       onClose={onClose}
     >
       <TextInput

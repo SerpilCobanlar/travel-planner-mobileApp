@@ -8,6 +8,7 @@
  *   name that is taken.
  * - Email: Supabase sends a link to both the old and the new address
  *   (double_confirm_changes); the new address counts once both are opened.
+ *   Supabase can't cancel a change: asking for another address replaces it.
  * - Password: the current one is checked first, then the new one has to
  *   meet the sign-up rules (#84).
  */
@@ -139,12 +140,6 @@ export async function changeEmail(currentEmail: string | undefined, value: strin
     console.error('EMAIL_CHANGE_ERROR', error);
     throw new ProfileError('failed');
   }
-}
-
-/** Cancels a started email change (the links stop working). */
-export async function cancelEmailChange(currentEmail: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ email: currentEmail });
-  if (error) throw new ProfileError('failed');
 }
 
 export async function changePassword(email: string, current: string, next: string): Promise<void> {
