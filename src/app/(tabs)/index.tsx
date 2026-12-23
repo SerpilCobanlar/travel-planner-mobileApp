@@ -1,5 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  LayoutAnimation,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  View,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { showDialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/context/AuthContext';
@@ -22,7 +31,12 @@ import { tripTiming } from '@/lib/date';
 import type { ReceivedInvitation } from '@/lib/tripInvitations';
 import { onlineManager } from '@tanstack/react-query';
 
-type Section = { key: 'ongoing' | 'upcoming' | 'past'; title: TranslationKey; data: TripListItem[] };
+type SectionKey = 'ongoing' | 'upcoming' | 'past';
+type Section = { key: SectionKey; title: TranslationKey; data: TripListItem[]; count: number };
+
+// Which home sections are folded (#120), kept on the phone. Past starts folded.
+const COLLAPSED_KEY = 'home_collapsed_sections';
+const DEFAULT_COLLAPSED: SectionKey[] = ['past'];
 
 function greetingKey(hour: number): TranslationKey {
   if (hour >= 5 && hour < 12) return 'home.greetingMorning';
@@ -54,6 +68,27 @@ export default function HomeScreen() {
   const respond = useRespondToInvitation();
   useRefreshOnFocus(invitationsQuery.refetch);
 
+  const [collapsed, setCollapsed] = useState<SectionKey[]>(DEFAULT_COLLAPSED);
+  useEffect(() => {
+    void AsyncStorage.getItem(COLLAPSED_KEY).then((stored) => {
+      if (!stored) return;
+      try {
+        const keys = JSON.parse(stored);
+        if (Array.isArray(keys)) setCollapsed(keys.filter((k): k is SectionKey => typeof k === 'string'));
+      } catch {
+        // A broken value just keeps the default.
+      }
+    });
+  }, []);
+  const toggleSection = (key: SectionKey) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCollapsed((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      void AsyncStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     // Android's spinner stops only after `refreshing` goes true and back to
@@ -83,12 +118,17 @@ export default function HomeScreen() {
     past.reverse();
     return (
       [
-        { key: 'ongoing', title: 'home.ongoing', data: ongoing },
-        { key: 'upcoming', title: 'home.upcoming', data: upcoming },
-        { key: 'past', title: 'home.past', data: past },
+        { key: 'ongoing', title: 'home.ongoing', data: ongoing, count: ongoing.length },
+        { key: 'upcoming', title: 'home.upcoming', data: upcoming, count: upcoming.length },
+        { key: 'past', title: 'home.past', data: past, count: past.length },
       ] satisfies Section[]
-    ).filter((section) => section.data.length > 0);
+    ).filter((section) => section.count > 0);
   }, [tripsQuery.data]);
+  // Folded sections keep their header (with the count) but show no cards.
+  const visibleSections = useMemo(
+    () => sections.map((s) => (collapsed.includes(s.key) ? { ...s, data: [] } : s)),
+    [sections, collapsed]
+  );
 
   const current = sections.find((s) => s.key === 'ongoing')?.data[0] ?? null;
   const next = sections.find((s) => s.key === 'upcoming')?.data[0] ?? null;
@@ -150,12 +190,13 @@ export default function HomeScreen() {
       caption: focusTiming ? tripTimingLabel(focusTiming, t) : t('home.noNextTrip'),
       onPress: focus ? openFocus : undefined,
     },
+    // Discover is already a tab; the weather anywhere is handier here (#120).
     {
-      key: 'discover',
-      icon: 'paperplane.fill',
+      key: 'weather',
+      icon: 'weather.partly',
       color: theme.accentLilac,
-      title: t('home.discover'),
-      onPress: () => router.push('/discover'),
+      title: t('home.weather'),
+      onPress: () => router.push('/weather'),
     },
   ];
 
@@ -187,7 +228,8 @@ export default function HomeScreen() {
               <View style={[styles.quickIcon, { backgroundColor: action.color + '22' }]}>
                 <IconSymbol name={action.icon} size={20} color={action.color} filled />
               </View>
-              <ThemedText type="smallBold" numberOfLines={1}>
+              {/* Shrinks a little instead of cutting a longer name ("Hava durumu"). */}
+              <ThemedText type="smallBold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {action.title}
               </ThemedText>
               {action.caption ? (
@@ -236,7 +278,7 @@ export default function HomeScreen() {
       {/* Stays put while the list scrolls, so the profile is always one tap away. */}
       <TabHeader title="Tripath" />
       <SectionList
-        sections={sections}
+        sections={visibleSections}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <TripCard
@@ -245,11 +287,24 @@ export default function HomeScreen() {
             onPress={() => router.push(`/trips/${item.id}`)}
           />
         )}
-        renderSectionHeader={({ section }) => (
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-            {t(section.title).toLocaleUpperCase()}
-          </ThemedText>
-        )}
+        renderSectionHeader={({ section }) => {
+          const open = !collapsed.includes(section.key);
+          return (
+            <Pressable
+              onPress={() => toggleSection(section.key)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              hitSlop={6}
+              style={({ pressed }) => [styles.sectionHeader, pressed && styles.pressed]}
+            >
+              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionHeaderText}>
+                {t(section.title).toLocaleUpperCase()} ({section.count})
+              </ThemedText>
+              <IconSymbol name={open ? 'chevron.up' : 'chevron.down'} size={16} color={theme.textSecondary} />
+            </Pressable>
+          );
+        }}
+        renderSectionFooter={() => <View style={styles.sectionGap} />}
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={header}
         ListEmptyComponent={
@@ -330,6 +385,19 @@ const styles = StyleSheet.create({
   sectionTitle: {
     marginBottom: 8,
     letterSpacing: 0.5,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  sectionHeaderText: {
+    letterSpacing: 0.5,
+  },
+  sectionGap: {
+    height: 8,
   },
   loader: {
     marginTop: 40,

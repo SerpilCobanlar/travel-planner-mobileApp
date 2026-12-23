@@ -76,6 +76,9 @@ const MAPPING = {
   'envelope': 'mail',
   'at': 'at',
   'key': 'key',
+  'bell': 'notifications',
+  'questionmark.circle': 'help-circle',
+  'shield': 'shield-checkmark',
 } as const satisfies Record<string, IonName>;
 
 export type IconSymbolName = keyof typeof MAPPING;

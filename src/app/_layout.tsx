@@ -23,6 +23,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { PreferencesProvider, usePreferences } from '@/context/PreferencesContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { DialogHost } from '@/components/ui/Dialog';
+import { SideMenuHost } from '@/components/SideMenu';
 import { AppLoader } from '@/components/ui/AppLoader';
 import { fontFamilyFor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -105,6 +106,8 @@ function RootLayoutNav() {
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="profile" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="weather" />
           <Stack.Screen name="trips/new" />
           <Stack.Screen name="trips/[id]" />
           <Stack.Screen name="trips/[id]/edit" />
@@ -131,6 +134,7 @@ function RootLayoutNav() {
         <Stack.Screen name="join/[token]" />
       </Stack>
       <OfflineBanner />
+      {session ? <SideMenuHost /> : null}
       <DialogHost />
     </ThemeProvider>
   );
