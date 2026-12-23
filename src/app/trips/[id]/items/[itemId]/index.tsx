@@ -31,7 +31,8 @@ import {
   type TripDay,
 } from '@/lib/queries/trips';
 import { isReservation, isStay } from '@/lib/reservations';
-import { readRoute, stopLabel } from '@/lib/transportRoute';
+import { readRoute, readTravel, stopLabel } from '@/lib/transportRoute';
+import { travelLabel } from '@/lib/travelLabel';
 import { formatDuration, readFields, readPlace } from '@/lib/validation/tripItem';
 import { useTranslation, type TranslationKey } from '@/localization';
 
@@ -122,6 +123,7 @@ export default function PlanDetailScreen() {
     }
     return formatTimeRange(item.start_at, item.end_at);
   })();
+  const travel = readTravel(item);
   const duration = item.duration_minutes ? formatDuration(item.duration_minutes, t) : '';
 
   const editPath = isIdea
@@ -247,7 +249,8 @@ export default function PlanDetailScreen() {
           {when
             ? row('clock', scheduled?.estimated ? t('planDetail.whenEstimated') : t('planDetail.when'), when)
             : null}
-          {duration && !(scheduled?.end || item.end_at) ? row('timer', t('item.duration'), duration) : null}
+          {travel ? row('timer', t('travel.fromMap'), travelLabel(travel, t, language)) : null}
+          {duration && !travel && !(scheduled?.end || item.end_at) ? row('timer', t('item.duration'), duration) : null}
           {item.cost !== null && item.currency !== null
             ? row('creditcard', t('planDetail.cost'), `${item.cost} ${item.currency}`)
             : null}

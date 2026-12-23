@@ -10,6 +10,8 @@ export interface PickedLocation {
   address?: string | null;
   /** The name is a street address, not a place: it doesn't name the plan. */
   isAddress?: boolean;
+  /** Set when it was picked as one end of a transport plan (#118). */
+  field?: 'from' | 'to';
 }
 
 let pickedLocation: PickedLocation | null = null;

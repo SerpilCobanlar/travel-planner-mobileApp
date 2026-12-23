@@ -20,13 +20,14 @@ import {
 import { combineDayAndTime, formatTime } from '@/lib/date';
 import type { TripDay, TripItem } from '@/lib/queries/trips';
 import { addDays, readStay } from '@/lib/reservations';
-import { readRoute, type Stop } from '@/lib/transportRoute';
+import { readRoute, readTravel, sameEnds, type Stop } from '@/lib/transportRoute';
 import {
   cleanFields,
   parseCost,
   readFields,
   readPlace,
   TIME_REGEX,
+  travelTotal,
   type ItemFieldValues,
 } from '@/lib/validation/tripItem';
 import type { TranslationKey } from '@/localization';
@@ -174,7 +175,11 @@ export function toReservationRow(values: ReservationFormValues, days: TripDay[],
   if (isOtherSubtype(type) && customType) details.customType = customType;
   if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(publicFields).length > 0) details.fields = publicFields;
-  if (isTransport && (values.from || values.to)) details.route = { from: values.from, to: values.to };
+  // The time the map gave in the plan form (#118) holds while the ends are the same.
+  const travel = isTransport && sameEnds(readRoute(previousDetails), values) ? readTravel({ type, details: previousDetails }) : null;
+  if (isTransport && (values.from || values.to)) {
+    details.route = { from: values.from, to: values.to, ...(travel ? { travel } : {}) };
+  }
   if (isStay) {
     details.stay = { checkOutDate: values.endDate, checkInTime: values.startTime, checkOutTime: values.endTime };
   }
@@ -185,6 +190,8 @@ export function toReservationRow(values: ReservationFormValues, days: TripDay[],
     const endDay = values.startTime && values.endTime < values.startTime ? addDays(date, 1) : date;
     endAt = combineDayAndTime(endDay, values.endTime);
   }
+  const startAt = isStay || !values.startTime ? null : combineDayAndTime(date, values.startTime);
+  if (travel && startAt && !endAt) endAt = new Date(Date.parse(startAt) + travelTotal(travel) * 60_000).toISOString();
 
   const cost = parseCost(values.cost);
   return {
@@ -195,9 +202,9 @@ export function toReservationRow(values: ReservationFormValues, days: TripDay[],
       notes: values.notes.trim() || null,
       cost,
       currency: cost !== null && cost > 0 ? values.currency : null,
-      start_at: isStay || !values.startTime ? null : combineDayAndTime(date, values.startTime),
+      start_at: startAt,
       end_at: endAt,
-      duration_minutes: null,
+      duration_minutes: travel && !startAt ? travelTotal(travel) : null,
       // A transport plan sits at its departure on the map.
       latitude: isTransport ? (values.from?.latitude ?? null) : values.latitude,
       longitude: isTransport ? (values.from?.longitude ?? null) : values.longitude,

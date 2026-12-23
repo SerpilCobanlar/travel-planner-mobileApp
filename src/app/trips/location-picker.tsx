@@ -67,6 +67,10 @@ export default function LocationPickerScreen() {
     /** The plan's trip and day, to open near the day's previous plan (#116). */
     tripId?: string;
     dayId?: string;
+    /** Set when picking one end of a transport plan (#118); handed back with the point. */
+    field?: 'from' | 'to';
+    /** "lng,lat" to open at, e.g. the other end. */
+    near?: string;
   }>();
   const router = useRouter();
   const { t, language } = useTranslation();
@@ -87,6 +91,8 @@ export default function LocationPickerScreen() {
   const itemsQuery = useTripItems(params.tripId);
   const near = (() => {
     if (hasInitialCoord) return null;
+    const given = params.near?.split(',').map(Number);
+    if (given?.length === 2 && given.every(Number.isFinite)) return { center: given as [number, number], zoom: 12 };
     const dayPlans = params.dayId ? orderDayItems((itemsQuery.data ?? []).filter((i) => i.trip_day_id === params.dayId)) : [];
     const last = dayPlans.filter((i) => i.latitude !== null && i.longitude !== null).pop();
     if (last) return { center: [last.longitude!, last.latitude!] as [number, number], zoom: 14 };
@@ -363,6 +369,7 @@ export default function LocationPickerScreen() {
           selectedPlace !== null &&
           distanceMeters(center, [selectedPlace.longitude, selectedPlace.latitude]) <= PLACE_MATCH_METERS;
         setPickedLocation({
+          ...(params.field ? { field: params.field } : {}),
           lat: center[1],
           lng: center[0],
           ...(keepPlace

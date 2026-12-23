@@ -1,4 +1,9 @@
 export type DirectionProfile = 'walking' | 'driving';
+/** A transport plan's own road (#118); bicycles aren't a day travel mode. */
+export type RoadProfile = DirectionProfile | 'cycling';
+
+/** React Native's fetch never gives up by itself. */
+const TIMEOUT_MS = 10_000;
 
 /**
  * Mapbox routing profile per app profile. Car routes use `driving-traffic`:
@@ -7,8 +12,9 @@ export type DirectionProfile = 'walking' | 'driving';
  * Both accept up to 25 coordinates.
  * https://docs.mapbox.com/api/navigation/directions/#routing-profiles
  */
-const MAPBOX_PROFILE: Record<DirectionProfile, string> = {
+const MAPBOX_PROFILE: Record<RoadProfile, string> = {
   walking: 'mapbox/walking',
+  cycling: 'mapbox/cycling',
   driving: 'mapbox/driving-traffic',
 };
 
@@ -31,7 +37,7 @@ export interface RouteResponse {
 }
 
 export async function fetchDirections(
-  profile: DirectionProfile,
+  profile: RoadProfile,
   coordinates: [number, number][]
 ): Promise<RouteResponse | null> {
   if (coordinates.length < 2) return null;
@@ -48,8 +54,10 @@ export async function fetchDirections(
   const coordString = coordinates.map((c) => `${c[0]},${c[1]}`).join(';');
   const url = `https://api.mapbox.com/directions/v5/${MAPBOX_PROFILE[profile]}/${coordString}?geometries=geojson&overview=full&steps=false&alternatives=false&access_token=${token}`;
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: controller.signal });
     const data = await response.json();
 
     if (!response.ok) {
@@ -70,6 +78,11 @@ export async function fetchDirections(
     return null;
   } catch (error) {
     console.warn('MAPBOX_DIRECTIONS_ERROR', error);
+    // Our own timeout says Mapbox is slow, not that the phone is offline
+    // (network.ts reads "aborted" that way).
+    if (controller.signal.aborted) throw new Error('DirectionsTooSlow');
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }

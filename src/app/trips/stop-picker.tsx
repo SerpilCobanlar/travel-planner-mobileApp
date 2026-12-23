@@ -6,13 +6,15 @@
  * - Stations, bus terminals and ferry ports come from Mapbox, filtered by
  *   category; other transport searches any place.
  *
- * The choice goes back to the reservation form through stopStore.
+ * The choice goes back to the plan or reservation form through stopStore.
+ * Any stop but an airport can also be picked on the map (#118); that screen
+ * replaces this one and answers through locationStore.
  */
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { RelativePathString, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
-import { CategoryIconView } from '@/components/ui/IconSymbol';
+import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import { Screen } from '@/components/ui/Screen';
 import { SearchField } from '@/components/ui/SearchField';
 import { CATEGORIES, iconForType, type ItemType } from '@/constants/categories';
@@ -61,6 +63,9 @@ export default function StopPickerScreen() {
     type?: string;
     /** "lng,lat" to favor nearby Mapbox results, e.g. the other end of the route. */
     near?: string;
+    /** Trip and day, for where the map opens (#116). */
+    tripId?: string;
+    dayId?: string;
   }>();
   const router = useRouter();
   const { t, language } = useTranslation();
@@ -203,6 +208,18 @@ export default function StopPickerScreen() {
   const typedName = query.trim();
   const canUseTyped = kind !== 'airline' && typedName.length >= 2 && !searching;
 
+  const canUseMap = kind !== 'airline' && kind !== 'airport';
+  const openMap = () =>
+    router.replace({
+      pathname: '/trips/location-picker' as RelativePathString,
+      params: {
+        field,
+        ...(params.near ? { near: params.near } : {}),
+        ...(params.tripId ? { tripId: params.tripId } : {}),
+        ...(params.dayId ? { dayId: params.dayId } : {}),
+      },
+    });
+
   const type = (params.type ?? null) as ItemType | null;
   const icon = type ? iconForType(type) : CATEGORIES.transport.icon;
   const title = field === 'airline' ? t('stops.airline') : field === 'from' ? t('stops.from') : t('stops.to');
@@ -219,6 +236,20 @@ export default function StopPickerScreen() {
           autoFocus
         />
       </View>
+      {canUseMap ? (
+        <Pressable
+          onPress={openMap}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.row, { borderBottomColor: theme.border }, pressed && styles.pressed]}
+        >
+          <View style={styles.icon}>
+            <IconSymbol name="map" size={20} color={theme.primary} />
+          </View>
+          <ThemedText type="smallBold" style={{ color: theme.primary }}>
+            {t('item.chooseOnMap')}
+          </ThemedText>
+        </Pressable>
+      ) : null}
 
       {searching || picking ? (
         <ActivityIndicator style={styles.message} color={theme.primary} />
