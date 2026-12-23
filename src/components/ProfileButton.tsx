@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Avatar } from '@/components/ui/Avatar';
+import { openSideMenu } from '@/components/SideMenu';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/hooks/use-theme';
 import { useMyProfile } from '@/lib/queries/profile';
@@ -11,11 +11,10 @@ export const PROFILE_BUTTON_SIZE = 40;
 const SIZE = PROFILE_BUTTON_SIZE;
 
 /**
- * Round avatar in the top right of the main tabs that opens the profile (#68).
+ * Round avatar in the top right of the main tabs that opens the side menu (#120).
  * Shows the profile photo (#86), else the first letter of the username.
  */
 export function ProfileButton({ style }: { style?: StyleProp<ViewStyle> }) {
-  const router = useRouter();
   const theme = useTheme();
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -23,9 +22,9 @@ export function ProfileButton({ style }: { style?: StyleProp<ViewStyle> }) {
 
   return (
     <Pressable
-      onPress={() => router.push('/profile')}
+      onPress={openSideMenu}
       accessibilityRole="button"
-      accessibilityLabel={t('tabs.profile')}
+      accessibilityLabel={t('menu.open')}
       hitSlop={6}
       style={({ pressed }) => [
         styles.avatar,

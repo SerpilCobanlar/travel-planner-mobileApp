@@ -85,6 +85,25 @@ export function pruneOfflineAttachments(keepIds: Set<string>): void {
   }
 }
 
+/** How many local copies there are and their total size, for the settings (#120). */
+export function offlineAttachmentsUsage(): { count: number; bytes: number } {
+  try {
+    const dir = folder();
+    if (!dir.exists) return { count: 0, bytes: 0 };
+    let count = 0;
+    let bytes = 0;
+    for (const entry of dir.list()) {
+      if (entry instanceof File) {
+        count += 1;
+        bytes += entry.size ?? 0;
+      }
+    }
+    return { count, bytes };
+  } catch {
+    return { count: 0, bytes: 0 };
+  }
+}
+
 /** Removes every local copy (sign-out, account deletion). */
 export function clearOfflineAttachments(): void {
   try {
