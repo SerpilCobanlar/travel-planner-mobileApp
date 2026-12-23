@@ -71,9 +71,12 @@ function ReservationCard({
       const nights = nightCount(item, day.day_date);
       const nightsText =
         nights === 1 ? t('reservations.oneNight') : t('reservations.nights').replace('{n}', String(nights));
-      const at = (date: string, time: string | null) =>
-        time ? `${formatDayLabel(date, language)} ${time}` : formatDayLabel(date, language);
-      return `${at(day.day_date, stay.checkInTime)} → ${at(checkOutDate(item, day.day_date), stay.checkOutTime)} · ${nightsText}`;
+      const out = checkOutDate(item, day.day_date);
+      const at = (label: string, time: string | null) => (time ? `${label} ${time}` : label);
+      // The year once, at the end, like formatDayRangeLabel.
+      const hideYear = out.slice(0, 4) === day.day_date.slice(0, 4);
+      const from = at(formatDayLabel(day.day_date, language, { hideYear }), stay.checkInTime);
+      return `${from} → ${at(formatDayLabel(out, language), stay.checkOutTime)} · ${nightsText}`;
     }
     const time = formatTimeRange(item.start_at, item.end_at);
     return time ? `${formatDayLabel(day.day_date, language)} · ${time}` : formatDayLabel(day.day_date, language);
@@ -189,7 +192,7 @@ function ReservationCard({
                     <ThemedText type="smallBold" style={styles.shrink}>
                       {value}
                     </ThemedText>
-                    <IconSymbol name="share" size={13} color={theme.textSecondary} />
+                    <IconSymbol name="doc.on.doc" size={13} color={theme.textSecondary} />
                   </Pressable>
                 ) : (
                   <ThemedText type="smallBold">{value}</ThemedText>
@@ -382,11 +385,11 @@ export function ReservationsPanel({
                 </Pressable>
               </View>
             ) : (
-              <View style={styles.topRow}>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.shrink}>
+              <View style={styles.intro}>
+                {addButton}
+                <ThemedText type="small" themeColor="textSecondary">
                   {canEdit ? t('reservations.copyAndSelectHint') : t('reservations.copyHint')}
                 </ThemedText>
-                {addButton}
               </View>
             )}
 
@@ -491,6 +494,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginBottom: 16,
+  },
+  intro: {
+    alignItems: 'flex-start',
+    gap: 8,
     marginBottom: 16,
   },
   shrink: {

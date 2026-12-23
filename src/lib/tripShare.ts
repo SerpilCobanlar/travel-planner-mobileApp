@@ -11,7 +11,7 @@
  */
 import { categoryForType, type CategoryKey } from '@/constants/categories';
 import { SITE_URL } from '@/constants/site';
-import { formatDayDate, formatTime, formatTimeRange, toTimeString } from '@/lib/date';
+import { formatDayLabel, formatDayRangeLabel, formatTime, formatTimeRange, toTimeString, type DateLanguage } from '@/lib/date';
 import { placeUrl } from '@/lib/googleMaps';
 import type { Trip, TripDay, TripItem } from '@/lib/queries/trips';
 import {
@@ -117,6 +117,7 @@ function dayOutline(
   items: TripItem[],
   tonight: TripItem | null,
   t: Translate,
+  language: DateLanguage,
   schedule?: Map<string, ScheduledTime>
 ): ShareDay {
   const plans = orderDayItems(items.filter((i) => i.trip_day_id === day.id && !i.is_private && !isStay(i)))
@@ -141,14 +142,21 @@ function dayOutline(
           ? null
           : t('share.noPlans');
   return {
-    title: [`${t('trip.day')} ${day.day_number}`, formatDayDate(day.day_date), day.title].filter(Boolean).join(' · '),
+    title: [`${t('trip.day')} ${day.day_number}`, formatDayLabel(day.day_date, language), day.title].filter(Boolean).join(' · '),
     note,
     tonight: tonight && !tonight.is_private ? tonight.title : null,
     plans,
   };
 }
 
-function reservationOutline(trip: ShareTrip, days: TripDay[], items: TripItem[], t: Translate, dayId?: string) {
+function reservationOutline(
+  trip: ShareTrip,
+  days: TripDay[],
+  items: TripItem[],
+  t: Translate,
+  language: DateLanguage,
+  dayId?: string
+) {
   const groups = groupReservations(
     items.filter((i) => !i.is_private),
     days
@@ -165,13 +173,15 @@ function reservationOutline(trip: ShareTrip, days: TripDay[], items: TripItem[],
             const stay = readStay(item.details);
             const nights = nightCount(item, day.day_date);
             const at = (date: string, time: string | null) =>
-              time ? `${formatDayDate(date)} ${time}` : formatDayDate(date);
+              time ? `${formatDayLabel(date, language)} ${time}` : formatDayLabel(date, language);
             when = `${at(day.day_date, stay.checkInTime)} → ${at(checkOutDate(item, day.day_date), stay.checkOutTime)} · ${
               nights === 1 ? t('reservations.oneNight') : t('reservations.nights').replace('{n}', String(nights))
             }`;
           } else {
             const time = formatTimeRange(item.start_at, item.end_at);
-            when = time ? `${formatDayDate(day.day_date)} · ${time}` : formatDayDate(day.day_date);
+            when = time
+              ? `${formatDayLabel(day.day_date, language)} · ${time}`
+              : formatDayLabel(day.day_date, language);
           }
           const fields = readFields(item.details);
           const details = RESERVATION_FIELDS.flatMap((field) => {
@@ -200,6 +210,7 @@ export function shareOutline(
   days: TripDay[],
   items: TripItem[],
   t: Translate,
+  language: DateLanguage,
   options: { dayId?: string; schedule?: Map<string, ScheduledTime> } = {}
 ): ShareOutline {
   const stays = staysByDay(
@@ -213,13 +224,13 @@ export function shareOutline(
   return {
     title: trip.title,
     dates: options.dayId
-      ? formatDayDate(shownDays[0]?.day_date)
-      : `${formatDayDate(trip.start_date)} → ${formatDayDate(trip.end_date)} · ${t('trip.dayCount').replace('{n}', String(dayCount))}`,
+      ? formatDayLabel(shownDays[0]?.day_date, language)
+      : `${formatDayRangeLabel(trip.start_date, trip.end_date, language)} · ${t('trip.dayCount').replace('{n}', String(dayCount))}`,
     destination: trip.destination_name,
     days: shownDays.map((day) =>
-      dayOutline(day, items, stays.get(day.id)?.tonight ?? null, t, options.dayId ? options.schedule : undefined)
+      dayOutline(day, items, stays.get(day.id)?.tonight ?? null, t, language, options.dayId ? options.schedule : undefined)
     ),
-    reservations: reservationOutline(trip, days, items, t, options.dayId),
+    reservations: reservationOutline(trip, days, items, t, language, options.dayId),
   };
 }
 

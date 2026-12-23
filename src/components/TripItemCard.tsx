@@ -103,6 +103,9 @@ export default function TripItemCard({
   // duration gives no arrival time.
   const travel = readTravel(item);
   const arrivesAt = category.key === 'transport' ? readRoute(item.details).to : null;
+  // A plan named after its route doesn't repeat it on the place chip (#129).
+  const route = routeLabel(item);
+  const routeText = route === item.title ? t('planDetail.showPlace') : route;
   const endsAt = scheduled?.estimated ? null : (scheduled?.end ?? (item.end_at ? new Date(item.end_at) : null));
 
   const handleDelete = () => {
@@ -241,7 +244,7 @@ export default function TripItemCard({
             >
               <IconSymbol name="mappin" size={14} color={theme.primary} />
               <ThemedText style={[styles.badgeText, styles.badgeTextShrink, { color: theme.primary }]} numberOfLines={1}>
-                {routeLabel(item) ?? readPlace(item.details)?.name ?? t('item.locationAdded')}
+                {routeText ?? readPlace(item.details)?.name ?? t('item.locationAdded')}
               </ThemedText>
             </Pressable>
           )}
