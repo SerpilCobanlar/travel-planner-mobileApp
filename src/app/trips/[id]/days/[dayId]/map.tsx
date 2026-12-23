@@ -1,30 +1,52 @@
-import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, ActivityIndicator, Pressable, TouchableOpacity } from 'react-native';
+import React, { useRef, useState, useMemo } from 'react';
+import { View, StyleSheet, ActivityIndicator, Pressable, ScrollView, TouchableOpacity } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
-import { useTranslation } from '@/localization';
+import { useTranslation, type TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import TripItemCard from '@/components/TripItemCard';
 import { useTripDays, useTripItems } from '@/lib/queries/trips';
 import { isStay } from '@/lib/reservations';
 import type { DirectionProfile } from '@/lib/mapboxDirections';
-import { planDayRoute } from '@/lib/dayRoute';
-import { useDayRoute } from '@/lib/queries/directions';
+import { buildMapLegs, markerColors, planDayRoute, type MapLeg, type TripLeg } from '@/lib/dayRoute';
+import { useDayRoute, useTripLegRoutes } from '@/lib/queries/directions';
+import { iconForType, readCustomType } from '@/constants/categories';
+import { formatDistance, formatDuration } from '@/lib/validation/tripItem';
+import { endStop, readRoute, readTravel, roadProfileFor, routeEnds, stopLabel } from '@/lib/transportRoute';
 import { MAX_GOOGLE_ROUTE_STOPS, openGoogleMaps, routeUrl } from '@/lib/googleMaps';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import { showDialog } from '@/components/ui/Dialog';
 
 initializeMapbox();
 
+const NO_LEGS: TripLeg[] = [];
+/** Pixels to the right of the road, in the direction of travel. */
+const LEG_OFFSET = 2.5;
+/** The style is named so its label layer is sure to exist. */
+const MAP_STYLE = 'mapbox://styles/mapbox/streets-v12';
+/** Lines go under the street names, and so also under the plans' markers. */
+const LINES_BELOW = 'road-label';
+
 export default function DayMapScreen() {
   const { id, dayId, focusItemId } = useLocalSearchParams<{ id: string; dayId: string; focusItemId?: string }>();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
+  const cameraRef = useRef<Mapbox.Camera>(null);
 
+  // One thing is selected at a time: a plan or a leg between plans (#118).
   const [selectedItemId, setSelectedItemId] = useState<string | null>(focusItemId || null);
+  const [selectedLegKey, setSelectedLegKey] = useState<string | null>(null);
+  const selectItem = (itemId: string) => {
+    setSelectedItemId(itemId);
+    setSelectedLegKey(null);
+  };
+  const selectLeg = (key: string) => {
+    setSelectedLegKey(key);
+    setSelectedItemId(null);
+  };
   // Starts with the day's travel mode (#72); switching here only changes this map.
   const [profileOverride, setProfile] = useState<DirectionProfile | null>(null);
 
@@ -55,7 +77,7 @@ export default function DayMapScreen() {
   // Transport plans with a route add their arrival and split the route at the
   // trip leg, drawn dashed (#104).
   const routePlan = useMemo(() => planDayRoute(items), [items]);
-  const arrivals = routePlan.tripLegs;
+  const arrivals = ordered ? routePlan.tripLegs : NO_LEGS;
 
   // Cached per profile + coordinates and shared with the day screen's time
   // flow: switching walking/driving back and forth doesn't call the API again.
@@ -68,53 +90,88 @@ export default function DayMapScreen() {
   else if (routeQuery.tooMany) routeError = t('trip.routeMax25Locations');
   else if (canRoute && routeQuery.isError) routeError = t('trip.routeCreateError');
 
-  const routeShape = useMemo(() => {
-    const lines = routeQuery.routes.flatMap((r) => (r?.geometry ? [r.geometry] : []));
-    return lines.length
-      ? {
-          type: 'FeatureCollection' as const,
-          features: lines.map((geometry) => ({ type: 'Feature' as const, properties: {}, geometry })),
-        }
-      : null;
-  }, [routeQuery.routes]);
+  // Each leg has its own colour (#118): travel between plans, and the day's
+  // own trips. A trip the map has no road for (a flight) is dashed.
+  const tripRoutes = useTripLegRoutes(routePlan, items);
+  const legs = ordered ? buildMapLegs(routePlan, routeQuery.routes, tripRoutes) : [];
+  const selectedLeg = legs.find((leg) => leg.key === selectedLegKey) ?? null;
+  const numberColors = markerColors(legs, items.length);
+  const legShape = {
+    type: 'FeatureCollection' as const,
+    features: legs.map((leg) => ({
+      type: 'Feature' as const,
+      properties: { key: leg.key, color: leg.color, dashed: leg.dashed },
+      geometry: { type: 'LineString' as const, coordinates: leg.line },
+    })),
+  };
+  // The chosen leg is thicker and on top, the others fade.
+  const isChosen = ['==', ['get', 'key'], selectedLeg?.key ?? ''];
+  const legWidth = (normal: number, chosen: number) => ['case', isChosen, chosen, normal] as unknown as number;
+  const legOpacity = (selectedLeg ? ['case', isChosen, 1, 0.3] : 0.9) as unknown as number;
 
-  const tripLegShape = useMemo(
-    () =>
-      arrivals.length
-        ? {
-            type: 'FeatureCollection' as const,
-            features: arrivals.map((leg) => ({
-              type: 'Feature' as const,
-              properties: {},
-              geometry: { type: 'LineString' as const, coordinates: [leg.from, leg.to] },
-            })),
-          }
-        : null,
-    [arrivals]
-  );
+  // Time and distance of a leg: for a trip what its plan says, else the route's.
+  const legFacts = (leg: MapLeg) => {
+    const item = items[leg.toItem];
+    const saved = leg.kind === 'trip' ? readTravel(item) : null;
+    const planned =
+      leg.kind === 'trip' && !saved
+        ? (item.duration_minutes ??
+          (item.start_at && item.end_at ? Math.round((Date.parse(item.end_at) - Date.parse(item.start_at)) / 60_000) : null))
+        : null;
+    const minutes = saved?.minutes ?? planned ?? leg.minutes;
+    const meters = saved?.meters ?? leg.meters;
+    return {
+      time: minutes === null ? null : formatDuration(minutes, t),
+      distance: meters === null ? null : formatDistance(meters, language),
+    };
+  };
+  // "1 → 2" between plans; a trip goes from its own number to where it arrives.
+  const legNumbers = (leg: MapLeg) => {
+    if (leg.kind === 'travel') return `${leg.fromItem + 1} → ${leg.toItem + 1}`;
+    const { to } = readRoute(items[leg.toItem].details);
+    return `${leg.toItem + 1}${to ? ` → ${stopLabel(to)}` : ''}`;
+  };
+  const legIcon = (leg: MapLeg) =>
+    iconForType(leg.kind === 'trip' ? items[leg.toItem].type : profile === 'driving' ? 'car' : 'walk');
+  const legName = (leg: MapLeg) => {
+    if (leg.kind === 'travel') return profile === 'walking' ? t('trip.walking') : t('trip.driving');
+    const { type, details } = items[leg.toItem];
+    return readCustomType(type, details) ?? t(`item.types.${type}` as TranslationKey);
+  };
+  const legRoute = (leg: MapLeg) => {
+    const { from, to } = readRoute(items[leg.toItem].details);
+    if (leg.kind === 'travel') {
+      // From where the last plan ended (a trip's arrival) to where the next begins.
+      const start = endStop(items[leg.fromItem]);
+      const end = routeEnds(items[leg.toItem]) && from ? stopLabel(from) : items[leg.toItem].title;
+      return `${start ? stopLabel(start) : items[leg.fromItem].title} → ${end}`;
+    }
+    return from && to ? `${stopLabel(from)} → ${stopLabel(to)}` : items[leg.toItem].title;
+  };
+
+  // From the list a leg may be off screen, so the map goes there.
+  const showLeg = (leg: MapLeg) => {
+    selectLeg(leg.key);
+    const lngs = leg.line.map((c) => c[0]);
+    const lats = leg.line.map((c) => c[1]);
+    cameraRef.current?.fitBounds(
+      [Math.max(...lngs), Math.max(...lats)],
+      [Math.min(...lngs), Math.min(...lats)],
+      [140, 60, 240, 60],
+      500
+    );
+  };
 
   const googleRoute = routeUrl(
-    items.map((i) => ({ latitude: i.latitude!, longitude: i.longitude! })),
+    // A trip by road also ends somewhere the route should pass (#118).
+    routePlan.points
+      .filter((p) => p.entry || roadProfileFor(items[p.itemIndex].type) !== null)
+      .map((p) => ({ latitude: p.coordinate[1], longitude: p.coordinate[0] }))
+      .filter((p, i, all) => i === 0 || p.latitude !== all[i - 1].latitude || p.longitude !== all[i - 1].longitude),
     profile
   );
   const openRouteInGoogleMaps = async () => {
     if (googleRoute && !(await openGoogleMaps(googleRoute))) showDialog(t('auth.error'), t('tripMap.openError'));
-  };
-
-  const formatDistance = (meters: number) => {
-    if (meters < 1000) return `${Math.round(meters)} m`;
-    return `${(meters / 1000).toFixed(1)} km`;
-  };
-
-  const formatDuration = (seconds: number) => {
-    const min = Math.round(seconds / 60);
-    const mStr = t('common.minutesShort');
-    const hStr = t('common.hoursShort');
-
-    if (min < 60) return `${min} ${mStr}`;
-    const hr = Math.floor(min / 60);
-    const m = min % 60;
-    return m > 0 ? `${hr} ${hStr} ${m} ${mStr}` : `${hr} ${hStr}`;
   };
 
   const cameraSettings = useMemo(() => {
@@ -208,51 +265,74 @@ export default function DayMapScreen() {
     <Screen safeArea={false} padded={false}>
       <Stack.Screen options={{ title: t('trip.dayMap') }} />
       <View style={styles.container}>
-        <Mapbox.MapView style={styles.map}>
+        <Mapbox.MapView style={styles.map} styleURL={MAP_STYLE} onPress={() => setSelectedLegKey(null)}>
           {cameraSettings && (
-            <Mapbox.Camera {...cameraSettings} />
+            <Mapbox.Camera ref={cameraRef} {...cameraSettings} />
           )}
 
-          {tripLegShape && (
-            <Mapbox.ShapeSource id="tripLegSource" shape={tripLegShape}>
+          {legs.length > 0 && (
+            <Mapbox.ShapeSource
+              id="legSource"
+              shape={legShape}
+              onPress={({ features }) => {
+                const key = features[0]?.properties?.key;
+                if (typeof key === 'string') selectLeg(key);
+              }}
+            >
+              {/* A white edge keeps lines apart where they cross. */}
               <Mapbox.LineLayer
-                id="tripLegLine"
+                id="legCasing"
+                belowLayerID={LINES_BELOW}
+                filter={['!', ['get', 'dashed']]}
                 style={{
-                  lineColor: theme.secondary,
-                  lineWidth: 3,
-                  lineOpacity: 0.8,
-                  lineDasharray: [2, 2],
+                  lineColor: '#ffffff',
+                  lineWidth: legWidth(8, 12),
+                  lineOpacity: legOpacity,
+                  lineOffset: LEG_OFFSET,
+                  lineJoin: 'round',
                   lineCap: 'round',
                 }}
               />
-            </Mapbox.ShapeSource>
-          )}
-
-          {routeShape && (
-            <Mapbox.ShapeSource id="routeSource" shape={routeShape}>
+              {/* Colours avoid the orange of the map's motorways (#74). Each line
+                  sits a little to its right, so a way there and back both show. */}
               <Mapbox.LineLayer
-                id="routeLine"
+                id="legLine"
+                belowLayerID={LINES_BELOW}
+                filter={['!', ['get', 'dashed']]}
                 style={{
-                  // Aegean turquoise, not the orange primary: the map style
-                  // draws motorways orange, so an orange route was hard to tell apart (#74).
-                  lineColor: theme.secondary,
-                  lineWidth: 5,
-                  lineOpacity: 0.85,
+                  lineColor: ['get', 'color'],
+                  lineWidth: legWidth(5, 8),
+                  lineOpacity: legOpacity,
+                  lineOffset: LEG_OFFSET,
+                  lineSortKey: legWidth(0, 1),
                   lineJoin: 'round',
                   lineCap: 'round',
+                }}
+              />
+              <Mapbox.LineLayer
+                id="legDashed"
+                belowLayerID={LINES_BELOW}
+                filter={['get', 'dashed']}
+                style={{
+                  lineColor: ['get', 'color'],
+                  lineWidth: legWidth(3, 6),
+                  lineOpacity: legOpacity,
+                  lineDasharray: [2, 2],
                 }}
               />
               {/* Arrows along the line show which way the route goes (#49).
                   keepUpright must be off, or arrows flip on westbound parts. */}
               <Mapbox.SymbolLayer
-                id="routeArrows"
-                aboveLayerID="routeLine"
+                id="legArrows"
+                belowLayerID={LINES_BELOW}
+                filter={['!', ['get', 'dashed']]}
                 style={{
                   symbolPlacement: 'line',
                   symbolSpacing: 80,
                   textField: '>',
                   textSize: 16,
-                  textColor: theme.secondary,
+                  textColor: ['get', 'color'],
+                  textOpacity: legOpacity,
                   textHaloColor: '#ffffff',
                   textHaloWidth: 1.5,
                   textKeepUpright: false,
@@ -269,9 +349,18 @@ export default function DayMapScreen() {
               key={`arrival-${items[leg.itemIndex].id}`}
               id={`arrival-${items[leg.itemIndex].id}`}
               coordinate={leg.to}
-              onSelected={() => setSelectedItemId(items[leg.itemIndex].id)}
+              onSelected={() => selectItem(items[leg.itemIndex].id)}
             >
-              <View style={[styles.markerContainer, { backgroundColor: theme.secondary, borderColor: theme.background }]}>
+              <View
+                style={[
+                  styles.markerContainer,
+                  {
+                    backgroundColor:
+                      legs.find((l) => l.kind === 'trip' && l.toItem === leg.itemIndex)?.color ?? theme.secondary,
+                    borderColor: theme.background,
+                  },
+                ]}
+              >
                 <IconSymbol name="stop.to" size={14} color="#ffffff" />
               </View>
             </Mapbox.PointAnnotation>
@@ -279,26 +368,28 @@ export default function DayMapScreen() {
 
           {items.map((item, index) => {
             const isSelected = item.id === selectedItemId;
+            const color = numberColors[index];
             return (
               <Mapbox.PointAnnotation
-                key={item.id}
+                // Android draws a marker once, so a new colour needs a new one.
+                key={`${item.id}-${color}`}
                 id={item.id}
                 coordinate={[item.longitude!, item.latitude!]}
-                onSelected={() => setSelectedItemId(item.id)}
+                onSelected={() => selectItem(item.id)}
               >
                 <View
                   style={[
                     styles.markerContainer,
                     {
-                      backgroundColor: isSelected ? theme.primary : theme.backgroundElement,
-                      borderColor: isSelected ? theme.background : theme.border,
+                      backgroundColor: isSelected ? theme.primary : (color ?? theme.backgroundElement),
+                      borderColor: isSelected || color ? theme.background : theme.border,
                     },
                   ]}
                 >
                   <ThemedText
                     style={[
                       styles.markerText,
-                      { color: isSelected ? '#ffffff' : theme.text },
+                      { color: isSelected || color ? '#ffffff' : theme.text },
                     ]}
                   >
                     {ordered ? index + 1 : '•'}
@@ -337,13 +428,17 @@ export default function DayMapScreen() {
             </View>
           )}
 
-          {!routeLoading && routeQuery.hasRoute && (
+          {!routeLoading && routeQuery.hasRoute && routeQuery.distance >= 1 && (
             <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <ThemedText type="smallBold">
-                {profile === 'walking' ? t('trip.walking') : t('trip.driving')}
+                {arrivals.length > 0
+                  ? t('travel.between').replace('{mode}', profile === 'walking' ? t('trip.walking') : t('trip.driving'))
+                  : profile === 'walking'
+                    ? t('trip.walking')
+                    : t('trip.driving')}
               </ThemedText>
               <ThemedText type="default">
-                {formatDistance(routeQuery.distance)} • {formatDuration(routeQuery.duration)}
+                {formatDistance(routeQuery.distance, language)} • {formatDuration(Math.round(routeQuery.duration / 60), t)}
               </ThemedText>
             </View>
           )}
@@ -383,14 +478,73 @@ export default function DayMapScreen() {
           )}
         </View>
 
-        {selectedItem && (
-          <View style={styles.bottomCardContainer} pointerEvents="box-none">
-            <TripItemCard
-              item={selectedItem}
-              canEdit={false} // Map view is read-only
-            />
-          </View>
-        )}
+        <View style={styles.bottomCardContainer} pointerEvents="box-none">
+          {legs.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.legList}
+              contentContainerStyle={styles.legListContent}
+            >
+              {legs.map((leg) => {
+                const chosen = leg.key === selectedLeg?.key;
+                const { time } = legFacts(leg);
+                return (
+                  <Pressable
+                    key={leg.key}
+                    onPress={() => (chosen ? setSelectedLegKey(null) : showLeg(leg))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: chosen }}
+                    accessibilityLabel={`${legNumbers(leg)} ${legName(leg)} ${time ?? ''}`}
+                    style={({ pressed }) => [
+                      styles.legChip,
+                      { backgroundColor: theme.surface, borderColor: chosen ? leg.color : theme.border },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={[styles.legDot, { backgroundColor: leg.color }]} />
+                    <CategoryIconView icon={legIcon(leg)} size={14} color={theme.text} />
+                    <ThemedText type="smallBold" numberOfLines={1} style={styles.legName}>
+                      {legNumbers(leg)}
+                    </ThemedText>
+                    {time ? <ThemedText type="small">{time}</ThemedText> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+          {selectedItem && (
+            <View style={styles.bottomCard}>
+              <TripItemCard
+                item={selectedItem}
+                canEdit={false} // Map view is read-only
+              />
+            </View>
+          )}
+          {selectedLeg && (
+            <View
+              style={[
+                styles.bottomCard,
+                styles.legCard,
+                { backgroundColor: theme.surface, borderColor: theme.border, borderLeftColor: selectedLeg.color },
+              ]}
+            >
+              <ThemedText type="smallBold">
+                {[
+                  legNumbers(selectedLeg),
+                  legName(selectedLeg),
+                  legFacts(selectedLeg).time,
+                  legFacts(selectedLeg).distance,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                {legRoute(selectedLeg)}
+              </ThemedText>
+            </View>
+          )}
+        </View>
       </View>
     </Screen>
   );
@@ -439,8 +593,45 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 16,
+    gap: 8,
     paddingBottom: 32,
+  },
+  bottomCard: {
+    marginHorizontal: 16,
+  },
+  legList: {
+    flexGrow: 0,
+  },
+  legListContent: {
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  legChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 2,
+  },
+  legName: {
+    maxWidth: 160,
+  },
+  legDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legCard: {
+    gap: 2,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderLeftWidth: 6,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   topOverlay: {
     position: 'absolute',

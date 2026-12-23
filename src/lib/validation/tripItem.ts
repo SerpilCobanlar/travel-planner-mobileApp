@@ -20,6 +20,7 @@ import {
   type FieldKey,
   type ItemType,
 } from '@/constants/categories';
+import { readRoute, readTravel, roadProfileFor, hasStopLocation, type RouteTravel, type Stop } from '@/lib/transportRoute';
 import type { Json } from '@/types/database.types';
 
 export { ITEM_TYPES, type ItemType };
@@ -35,6 +36,24 @@ export function parseCost(cost: string): number | null {
   if (!trimmed) return null;
   return /^\d+([.,]\d{1,2})?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN;
 }
+
+/** Breaks added in one tap (#118). */
+export const BREAK_STEPS = [15, 30, 60] as const;
+
+const stopSchema: z.ZodType<Stop, Stop> = z.object({
+  name: z.string(),
+  code: z.string().nullable(),
+  address: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+});
+
+const travelSchema: z.ZodType<RouteTravel, RouteTravel> = z.object({
+  profile: z.enum(['walking', 'driving', 'cycling']),
+  minutes: z.number(),
+  meters: z.number(),
+  breakMinutes: z.number(),
+});
 
 export type ItemFieldValues = Partial<Record<FieldKey, string | boolean>>;
 
@@ -61,6 +80,11 @@ export const tripItemFormSchema = z
     // Set when the location came from a place search (#14); stored in details.place
     placeName: z.string().nullable(),
     placeAddress: z.string().nullable(),
+    // Transport: where it leaves from and arrives at (#104, #118).
+    from: stopSchema.nullable(),
+    to: stopSchema.nullable(),
+    // A road trip's time from the map (#118); its duration then isn't typed.
+    travel: travelSchema.nullable(),
     // Fields the user never touched are undefined.
     fields: z.record(z.string(), z.union([z.string(), z.boolean()]).optional()),
     // #76: also listed in the Reservations tab; only for transport, stay and event.
@@ -77,8 +101,9 @@ export const tripItemFormSchema = z
       if (!v.startTime) {
         ctx.addIssue({ code: 'custom', path: ['startTime'], message: 'item.startTimeRequired' });
       }
-      // `HH:mm` strings compare correctly as text
-      if (v.startTime && v.endTime && v.endTime < v.startTime) {
+      // `HH:mm` strings compare correctly as text. With a time from the map
+      // the end is computed, so an old one doesn't matter.
+      if (!v.travel && v.startTime && v.endTime && v.endTime < v.startTime) {
         ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'item.endTimeBeforeStart' });
       }
     }
@@ -112,6 +137,9 @@ export const emptyTripItemForm: TripItemFormValues = {
   longitude: null,
   placeName: null,
   placeAddress: null,
+  from: null,
+  to: null,
+  travel: null,
   fields: {},
   reservation: false,
   isPrivate: false,
@@ -152,6 +180,27 @@ export function readFields(details: unknown): ItemFieldValues {
 }
 
 /**
+ * A transport plan's stops for the form. Plans from before #118 have one
+ * location, their departure: it becomes the "from" stop, so nothing is lost.
+ */
+function formStops(row: TripItemRowLike): { from: Stop | null; to: Stop | null } {
+  if (categoryForType(row.type).key !== 'transport') return { from: null, to: null };
+  const { from, to } = readRoute(row.details);
+  if (hasStopLocation(from) || row.latitude === null || row.longitude === null) return { from, to };
+  const place = readPlace(row.details);
+  return {
+    from: {
+      name: from?.name ?? place?.name ?? `${row.latitude.toFixed(4)}, ${row.longitude.toFixed(4)}`,
+      code: from?.code ?? null,
+      address: from?.address ?? place?.address ?? null,
+      latitude: row.latitude,
+      longitude: row.longitude,
+    },
+    to,
+  };
+}
+
+/**
  * Database row → form values (for the edit screen). `secretFields` are the
  * plan's fields from trip_item_secrets (#76).
  */
@@ -172,6 +221,8 @@ export function tripItemRowToForm(row: TripItemRowLike, secretFields: ItemFieldV
     longitude: row.longitude,
     placeName: readPlace(row.details)?.name ?? null,
     placeAddress: readPlace(row.details)?.address ?? null,
+    ...formStops(row),
+    travel: readTravel(row),
     fields: { ...readFields(row.details), ...secretFields },
     reservation: asObject(row.details).reservation === true,
     isPrivate: row.is_private,
@@ -199,13 +250,26 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | 
   const isIdea = dayDate === null;
   const cost = parseCost(values.cost);
   const fixed = !isIdea && values.fixedTime && values.startTime !== null;
+  const isTransport = categoryForType(values.type).key === 'transport';
+  const { from, to } = values;
+  // A road trip takes what the map says plus its breaks (#118).
+  const travel =
+    isTransport && roadProfileFor(values.type) && hasStopLocation(from) && hasStopLocation(to) ? values.travel : null;
+  const travelMinutes = travel ? travelTotal(travel) : null;
   // Secret fields are saved separately (toItemSecretFields).
   const fields = Object.fromEntries(
-    Object.entries(cleanFields(values.type, values.fields)).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey))
+    Object.entries(
+      cleanFields(values.type, {
+        ...values.fields,
+        // The stop names also stay as plain text, for older app versions.
+        ...(isTransport ? { from: from?.name ?? '', to: to?.name ?? '' } : {}),
+      })
+    ).filter(([key]) => !SECRET_FIELDS.has(key as FieldKey))
   );
 
   const {
     place: _place,
+    route: _route,
     fields: _fields,
     reservation: _reservation,
     customType: _customType,
@@ -213,10 +277,16 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | 
   } = asObject(previousDetails);
   const details: Record<string, unknown> = { ...otherDetails };
   if (isOtherSubtype(values.type) && values.customType) details.customType = values.customType;
-  if (values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
+  if (isTransport && (from || to)) details.route = { from, to, ...(travel ? { travel } : {}) };
+  if (!isTransport && values.placeName) details.place = { name: values.placeName, address: values.placeAddress };
   if (Object.keys(fields).length > 0) details.fields = fields;
   // Ideas aren't in the Reservations tab; one becomes a reservation once it's in a day.
   if (!isIdea && values.reservation && RESERVATION_CATEGORIES.has(categoryForType(values.type).key)) details.reservation = true;
+
+  const startAt = fixed ? combineDayAndTime(dayDate!, values.startTime!) : null;
+  let endAt = fixed && values.endTime ? combineDayAndTime(dayDate!, values.endTime) : null;
+  // A fixed departure plus the map's time is the arrival, also past midnight.
+  if (startAt && travelMinutes !== null) endAt = new Date(Date.parse(startAt) + travelMinutes * 60_000).toISOString();
 
   return {
     type: values.type,
@@ -225,14 +295,29 @@ export function toTripItemColumns(values: TripItemFormOutput, dayDate: string | 
     cost,
     // A currency only makes sense with a positive amount
     currency: cost !== null && cost > 0 ? values.currency : null,
-    start_at: fixed ? combineDayAndTime(dayDate!, values.startTime!) : null,
-    end_at: fixed && values.endTime ? combineDayAndTime(dayDate!, values.endTime) : null,
-    duration_minutes: fixed ? null : values.durationMinutes,
-    latitude: values.latitude,
-    longitude: values.longitude,
+    start_at: startAt,
+    end_at: endAt,
+    duration_minutes: fixed ? null : (travelMinutes ?? values.durationMinutes),
+    // A transport plan sits at its departure on the map.
+    latitude: isTransport ? (from?.latitude ?? null) : values.latitude,
+    longitude: isTransport ? (from?.longitude ?? null) : values.longitude,
     details: details as Json,
     is_private: isIdea && values.isPrivate,
   };
+}
+
+/** Map time plus breaks, at least a minute (the duration can't be 0). */
+export function travelTotal(travel: RouteTravel): number {
+  return Math.min(MAX_DURATION_MINUTES, Math.max(1, travel.minutes + travel.breakMinutes));
+}
+
+/** "950 m", "112 km" or "3.4 km" (with the language's decimal mark). */
+export function formatDistance(meters: number, language: string): string {
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  const km = meters / 1000;
+  if (km >= 100) return `${Math.round(km)} km`;
+  const text = km.toFixed(1).replace(/\.0$/, '');
+  return `${language === 'tr' ? text.replace('.', ',') : text} km`;
 }
 
 /** "45 dk", "1 sa", "1 sa 30 dk" (translation keys item.durationM/H/HM with {h} and {m}). */

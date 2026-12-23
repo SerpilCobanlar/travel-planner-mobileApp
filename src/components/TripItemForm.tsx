@@ -8,9 +8,10 @@
  * four taps: Food, Breakfast, 1 h, Save.
  */
 import React, { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import {
@@ -39,9 +40,31 @@ import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { getCurrencyOptions } from '@/constants/currencies';
 import { getPickedLocation } from '@/lib/locationStore';
+import { StopField } from '@/components/trip/StopField';
+import type { RouteResponse } from '@/lib/mapboxDirections';
+import { useIsOnline } from '@/lib/network';
+import { directionsQuery } from '@/lib/queries/directions';
+import { useTripItems } from '@/lib/queries/trips';
+import { isStay } from '@/lib/reservations';
+import { stopFromLocation } from '@/lib/stopFromLocation';
+import { getPickedStop } from '@/lib/stopStore';
+import {
+  endStop,
+  hasStopLocation,
+  roadProfileFor,
+  sameEnds,
+  stopKindFor,
+  stopLabel,
+  type RouteTravel,
+  type Stop,
+} from '@/lib/transportRoute';
 import { DurationField } from '@/components/ui/DurationField';
 import { useScreenScrollTo } from '@/components/ui/Screen';
 import {
+  BREAK_STEPS,
+  formatDistance,
+  formatDuration,
+  MAX_DURATION_MINUTES,
   parseCost,
   tripItemFormSchema,
   TripItemFormOutput,
@@ -65,20 +88,36 @@ interface TripItemFormProps {
 /** Fields that live in the collapsible "Details" section. */
 const DETAIL_FIELDS = ['cost', 'currency', 'notes', 'fields'] as const;
 
+/** Text fields the transport stops fill in instead (#118). */
+const STOP_FIELDS = new Set(['from', 'to']);
+
 function hasDetails(values: TripItemFormValues): boolean {
   return (
     values.cost.trim() !== '' ||
     values.notes.trim() !== '' ||
-    Object.values(values.fields).some((v) => v === true || (typeof v === 'string' && v.trim() !== ''))
+    Object.entries(values.fields).some(
+      ([key, v]) => !STOP_FIELDS.has(key) && (v === true || (typeof v === 'string' && v.trim() !== ''))
+    )
   );
+}
+
+/** A road from the map as the plan's travel time; null when it takes over a day. */
+function toTravel(profile: RouteTravel['profile'], route: RouteResponse | null | undefined): RouteTravel | null {
+  if (!route) return null;
+  const minutes = Math.max(1, Math.round(route.duration / 60));
+  return minutes > MAX_DURATION_MINUTES
+    ? null
+    : { profile, minutes, meters: Math.round(route.distance), breakMinutes: 0 };
 }
 
 export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, variant = 'plan' }: TripItemFormProps) {
   const isIdea = variant === 'idea';
   const router = useRouter();
   // The screen's trip and day: the location picker opens near the day's plans (#116).
-  const { id: tripId, dayId } = useLocalSearchParams<{ id?: string; dayId?: string }>();
-  const { t } = useTranslation();
+  const { id: tripId, dayId, itemId } = useLocalSearchParams<{ id?: string; dayId?: string; itemId?: string }>();
+  const { t, language } = useTranslation();
+  const queryClient = useQueryClient();
+  const online = useIsOnline();
   const theme = useTheme();
   const [serverError, setServerError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(() => hasDetails(defaultValues));
@@ -115,7 +154,19 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     defaultValues,
   });
 
-  const [type, cost, fixedTime, durationMinutes, latitude, longitude, placeName, placeAddress, reservation] = useWatch({
+  const [
+    type,
+    cost,
+    fixedTime,
+    durationMinutes,
+    latitude,
+    longitude,
+    placeName,
+    placeAddress,
+    reservation,
+    from,
+    to,
+  ] = useWatch({
     control,
     name: [
       'type',
@@ -127,9 +178,42 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       'placeName',
       'placeAddress',
       'reservation',
+      'from',
+      'to',
     ],
   });
   const category = categoryForType(type);
+  const isTransport = categoryPicked && category.key === 'transport';
+
+  // A trip by road takes the time the map gives (#118). The time saved with
+  // the plan is kept while its stops are the same.
+  const roadProfile = isTransport ? roadProfileFor(type) : null;
+  const roadEnds: [number, number][] | null =
+    hasStopLocation(from) && hasStopLocation(to)
+      ? [
+          [from.longitude, from.latitude],
+          [to.longitude, to.latitude],
+        ]
+      : null;
+  const savedTravel =
+    defaultValues.travel?.profile === roadProfile && sameEnds(defaultValues, { from, to }) ? defaultValues.travel : null;
+  const needsRoad = roadProfile !== null && roadEnds !== null && !savedTravel;
+  const roadQuery = useQuery({ ...directionsQuery(roadProfile ?? 'driving', roadEnds ?? []), enabled: needsRoad });
+  const [breakMinutes, setBreakMinutes] = useState(defaultValues.travel?.breakMinutes ?? 0);
+  const [preparing, setPreparing] = useState(false);
+  const travel = savedTravel ?? (needsRoad ? toTravel(roadProfile, roadQuery.data) : null);
+  const travelLoading = needsRoad && online && roadQuery.isPending;
+  const travelFailed = needsRoad && !travel && !travelLoading;
+
+  // "Start from the previous plan": where the day's plan before this one ends.
+  const itemsQuery = useTripItems(tripId);
+  const previousStop = (() => {
+    if (!isTransport || from || !dayId || stopKindFor(type) === 'airport') return null;
+    const dayPlans = (itemsQuery.data ?? []).filter((i) => i.trip_day_id === dayId && !isStay(i));
+    const own = itemId ? dayPlans.findIndex((i) => i.id === itemId) : -1;
+    const before = own === -1 ? dayPlans : dayPlans.slice(0, own);
+    return before.map(endStop).filter(hasStopLocation).pop() ?? null;
+  })();
   const parsedCost = parseCost(cost);
   const hasPositiveCost = parsedCost !== null && parsedCost > 0;
   const hasLocation = latitude !== null && longitude !== null;
@@ -138,11 +222,30 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
   const canReserve = !isIdea && categoryPicked && RESERVATION_CATEGORIES.has(category.key);
   const fieldsInline = canReserve && reservation;
 
-  // Pick up the location chosen on the location picker screen when we come back.
+  const setStop = useCallback(
+    (field: 'from' | 'to', stop: Stop | null) => {
+      setValue(field, stop, { shouldDirty: true });
+      const [start, end] = getValues(['from', 'to']);
+      const title = getValues('title').trim();
+      // Name the plan after its route until the user writes a title.
+      if (start && end && (!title || title === autoTitle.current)) {
+        const routeTitle = `${stopLabel(start)} → ${stopLabel(end)}`.slice(0, 120).trim();
+        autoTitle.current = routeTitle;
+        setValue('title', routeTitle, { shouldDirty: true, shouldValidate: true });
+      }
+    },
+    [setValue, getValues]
+  );
+
+  // Pick up what was chosen on the location or stop picker when we come back.
   useFocusEffect(
     useCallback(() => {
+      const pickedStop = getPickedStop();
+      if (pickedStop && pickedStop.field !== 'airline') setStop(pickedStop.field, pickedStop.stop);
       const picked = getPickedLocation();
-      if (picked) {
+      if (picked?.field) {
+        setStop(picked.field, stopFromLocation(picked));
+      } else if (picked) {
         setValue('latitude', picked.lat, { shouldDirty: true });
         setValue('longitude', picked.lng, { shouldDirty: true });
         setValue('placeName', picked.name ?? null, { shouldDirty: true });
@@ -160,8 +263,24 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
           setValue('title', picked.name, { shouldDirty: true, shouldValidate: true });
         }
       }
-    }, [setValue, getValues])
+    }, [setValue, getValues, setStop])
   );
+
+  const openStopPicker = (field: 'from' | 'to') => {
+    const other = field === 'from' ? to : from;
+    const near = hasStopLocation(other) ? other : previousStop;
+    router.push({
+      pathname: '/trips/stop-picker' as RelativePathString,
+      params: {
+        field,
+        kind: stopKindFor(type),
+        type,
+        ...(tripId ? { tripId } : {}),
+        ...(dayId ? { dayId } : {}),
+        ...(near ? { near: `${near.longitude},${near.latitude}` } : {}),
+      },
+    });
+  };
 
   const subtypeLabel = (subtype: ItemType) => t(`item.types.${subtype}` as TranslationKey);
 
@@ -169,7 +288,13 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     setValue('type', subtype, { shouldDirty: true });
 
     const title = getValues('title').trim();
-    const nextAuto = isOtherSubtype(subtype) ? null : subtypeLabel(subtype);
+    // A route already names the trip, whatever it's by.
+    const keepsRoute = categoryForType(subtype).key === 'transport' && from !== null && to !== null;
+    const nextAuto = keepsRoute
+      ? autoTitle.current
+      : isOtherSubtype(subtype)
+        ? null
+        : subtypeLabel(subtype);
     if (!title || title === autoTitle.current) {
       autoTitle.current = nextAuto;
       setValue('title', nextAuto ?? '', { shouldDirty: true, shouldValidate: nextAuto !== null });
@@ -241,7 +366,22 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     flagMissingCategory();
   };
 
-  const submit = handleSubmit(async (values) => {
+  // Saving before the map has answered waits for it, so the time isn't lost.
+  const resolveTravel = async (): Promise<RouteTravel | null> => {
+    if (!roadProfile || !roadEnds) return null;
+    let result = travel;
+    if (!result && travelLoading) {
+      try {
+        result = toTravel(roadProfile, await queryClient.fetchQuery(directionsQuery(roadProfile, roadEnds)));
+      } catch {
+        // Saved without a map time, like a trip the map has no road for.
+        result = null;
+      }
+    }
+    return result ? { ...result, breakMinutes } : null;
+  };
+
+  const save = handleSubmit(async (values) => {
     if (flagMissingCategory()) return;
     setServerError(null);
     try {
@@ -251,6 +391,21 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     }
   }, onInvalid);
 
+  const submit = async () => {
+    setPreparing(true);
+    try {
+      setValue('travel', await resolveTravel());
+      await save();
+    } finally {
+      setPreparing(false);
+    }
+  };
+  const busy = isSubmitting || preparing;
+
+  const addBreak = (minutes: number) => {
+    if (travel) setBreakMinutes((b) => Math.min(b + minutes, MAX_DURATION_MINUTES - travel.minutes));
+  };
+
   const chipStyle = (selected: boolean, color: string) => [
     styles.chip,
     {
@@ -258,6 +413,8 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       borderColor: selected ? color : theme.border,
     },
   ];
+
+  const shownFields = isTransport ? category.fields.filter((f) => !STOP_FIELDS.has(f.key)) : category.fields;
 
   const renderField = (field: FieldDef) => {
     const label = t(`item.fields.${field.key}` as TranslationKey);
@@ -449,7 +606,40 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       />
       <FieldError message={errors.title?.message} />
 
+      {/* Transport: from → to (#118) */}
+      {isTransport && (
+        <View style={[styles.section, styles.stops]}>
+          <StopField
+            field="from"
+            stop={from}
+            color={category.color}
+            onPress={() => openStopPicker('from')}
+            onClear={() => setStop('from', null)}
+          />
+          {previousStop && (
+            <TouchableOpacity
+              onPress={() => setStop('from', previousStop)}
+              accessibilityRole="button"
+              style={[styles.previousStop, { backgroundColor: theme.primarySoft }]}
+            >
+              <IconSymbol name="stop.from" size={16} color={theme.primary} />
+              <ThemedText type="small" style={[styles.shrink, { color: theme.primary }]} numberOfLines={1}>
+                {t('stops.startFromPrevious').replace('{name}', previousStop.name)}
+              </ThemedText>
+            </TouchableOpacity>
+          )}
+          <StopField
+            field="to"
+            stop={to}
+            color={category.color}
+            onPress={() => openStopPicker('to')}
+            onClear={() => setStop('to', null)}
+          />
+        </View>
+      )}
+
       {/* Location */}
+      {!isTransport && (
       <View style={styles.section}>
         <View style={styles.rowBetween}>
           <ThemedText style={styles.label}>{t('item.location')}</ThemedText>
@@ -482,6 +672,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
 
         <Button title={t('item.chooseOnMap')} onPress={openLocationPicker} variant="outline" />
       </View>
+      )}
 
       {/* Duration or fixed time */}
       <View style={styles.section}>
@@ -506,27 +697,101 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
                 control={control}
                 name="startTime"
                 render={({ field }) => (
-                  <TimePickerField label={t('item.startTime')} value={field.value} onChange={field.onChange} />
+                  <TimePickerField
+                    label={t(isTransport ? 'reservations.departureTime' : 'item.startTime')}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
                 )}
               />
               <FieldError message={errors.startTime?.message} />
             </View>
+            {/* With a time from the map the arrival is computed. */}
+            {!travel && !travelLoading && (
             <View style={styles.halfCol}>
               <Controller
                 control={control}
                 name="endTime"
                 render={({ field }) => (
-                  <TimePickerField label={t('item.endTime')} value={field.value} onChange={field.onChange} />
+                  <TimePickerField
+                    label={t(isTransport ? 'reservations.arrivalTime' : 'item.endTime')}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
                 )}
               />
               <FieldError message={errors.endTime?.message} />
             </View>
+            )}
           </View>
-        ) : (
+        ) : travel || travelLoading ? null : (
           <>
             <DurationField value={durationMinutes} onChange={selectDuration} />
             <FieldError message={errors.durationMinutes?.message} />
           </>
+        )}
+
+        {/* The time the map gives for a trip by road, and its breaks (#118). */}
+        {travelLoading && (
+          <View style={styles.travelRow}>
+            <ActivityIndicator size="small" color={theme.primary} />
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('travel.loading')}
+            </ThemedText>
+          </View>
+        )}
+        {travelFailed && (
+          <ThemedText type="small" themeColor="error" style={styles.travelNote}>
+            {t('travel.failed')}
+          </ThemedText>
+        )}
+        {travel && (
+          <View style={[styles.travelBox, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+            <View style={styles.travelRow}>
+              <CategoryIconView icon={iconForType(type)} size={18} color={category.color} filled />
+              <View style={styles.shrink}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('travel.fromMap')}
+                </ThemedText>
+                <ThemedText type="smallBold">
+                  {`${formatDuration(travel.minutes, t)} · ${formatDistance(travel.meters, language)}`}
+                </ThemedText>
+              </View>
+            </View>
+            <View style={styles.breakRow}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('travel.addBreak')}
+              </ThemedText>
+              {BREAK_STEPS.map((minutes) => (
+                <TouchableOpacity
+                  key={minutes}
+                  onPress={() => addBreak(minutes)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('travel.addBreak')}: ${formatDuration(minutes, t)}`}
+                  style={[styles.breakChip, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                >
+                  <ThemedText type="small">{`+${formatDuration(minutes, t)}`}</ThemedText>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {breakMinutes > 0 && (
+              <View style={styles.travelRow}>
+                <ThemedText type="smallBold" style={styles.shrink}>
+                  {t('travel.total')
+                    .replace('{break}', formatDuration(breakMinutes, t))
+                    .replace('{total}', formatDuration(travel.minutes + breakMinutes, t))}
+                </ThemedText>
+                <TouchableOpacity
+                  onPress={() => setBreakMinutes(0)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('travel.clearBreak')}
+                >
+                  <IconSymbol name="xmark" size={16} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
         )}
       </View>
 
@@ -534,7 +799,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       {fieldsInline && category.fields.length > 0 && (
         <View style={styles.section}>
           <ThemedText style={styles.label}>{t('item.reservationDetails')}</ThemedText>
-          {category.fields.map(renderField)}
+          {shownFields.map(renderField)}
         </View>
       )}
 
@@ -556,7 +821,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
 
       {detailsOpen && (
         <View style={styles.details}>
-          {!fieldsInline && category.fields.map(renderField)}
+          {!fieldsInline && shownFields.map(renderField)}
 
           <View style={styles.row}>
             <View style={styles.halfCol}>
@@ -639,9 +904,9 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       {extra}
 
       <Button
-        title={isSubmitting ? t('common.loading') : submitLabel}
+        title={busy ? t('common.loading') : submitLabel}
         onPress={submit}
-        disabled={isSubmitting}
+        disabled={busy}
         style={styles.submitButton}
       />
     </View>
@@ -666,6 +931,46 @@ const styles = StyleSheet.create({
   },
   section: {
     marginTop: 16,
+  },
+  stops: {
+    gap: 8,
+  },
+  previousStop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  travelBox: {
+    marginTop: 12,
+    padding: 12,
+    gap: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  travelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  travelNote: {
+    marginTop: 8,
+  },
+  breakRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  breakChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   row: {
     flexDirection: 'row',

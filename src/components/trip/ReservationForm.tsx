@@ -2,6 +2,7 @@ import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } f
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
+import { StopField } from '@/components/trip/StopField';
 import { Button } from '@/components/ui/Button';
 import { CalendarSheet } from '@/components/ui/CalendarSheet';
 import { showDialog } from '@/components/ui/Dialog';
@@ -24,6 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDayLabel, formatDayRangeLabel } from '@/lib/date';
 import { getPickedLocation } from '@/lib/locationStore';
 import { getPickedStop } from '@/lib/stopStore';
+import { stopFromLocation } from '@/lib/stopFromLocation';
 import { stopKindFor, stopLabel, type Stop } from '@/lib/transportRoute';
 import { daysBetween, RESERVATION_ORDER, type ReservationCategory } from '@/lib/reservations';
 import {
@@ -108,6 +110,17 @@ export function ReservationForm({
   const set = (patch: Partial<ReservationFormValues>) => setValues((v) => ({ ...v, ...patch }));
   const subtypeLabel = (type: ItemType) => t(`item.types.${type}` as TranslationKey);
 
+  const withStop = (v: ReservationFormValues, field: 'from' | 'to', stop: Stop): ReservationFormValues => {
+    const next = { ...v, [field]: stop };
+    // Name the trip leg after its route ("IST → FCO") until the user writes a title.
+    if (next.from && next.to && (!v.title.trim() || v.title === autoTitle.current)) {
+      const title = `${stopLabel(next.from)} → ${stopLabel(next.to)}`.slice(0, 120);
+      autoTitle.current = title;
+      next.title = title;
+    }
+    return next;
+  };
+
   // Pick up the stop or airline chosen on the stop picker when we come back.
   useFocusEffect(
     useCallback(() => {
@@ -117,14 +130,7 @@ export function ReservationForm({
         if (picked.field === 'airline') {
           return { ...v, fields: { ...v.fields, company: picked.airline.name } };
         }
-        const next = { ...v, [picked.field]: picked.stop };
-        // Name the trip leg after its route ("IST → FCO") until the user writes a title.
-        if (next.from && next.to && (!v.title.trim() || v.title === autoTitle.current)) {
-          const title = `${stopLabel(next.from)} → ${stopLabel(next.to)}`;
-          autoTitle.current = title;
-          next.title = title;
-        }
-        return next;
+        return withStop(v, picked.field, picked.stop);
       });
     }, [])
   );
@@ -134,6 +140,12 @@ export function ReservationForm({
     useCallback(() => {
       const picked = getPickedLocation();
       if (!picked) return;
+      // Picked on the map as one end of the route (#118).
+      if (picked.field) {
+        const { field } = picked;
+        setValues((v) => withStop(v, field, stopFromLocation(picked)));
+        return;
+      }
       setValues((v) => {
         const fillTitle =
           picked.name &&
@@ -177,6 +189,7 @@ export function ReservationForm({
         field,
         kind: field === 'airline' ? 'airline' : stopKindFor(values.type),
         type: values.type ?? '',
+        ...(tripId ? { tripId } : {}),
         ...(other?.latitude != null && other.longitude != null ? { near: `${other.longitude},${other.latitude}` } : {}),
       },
     });
@@ -187,45 +200,6 @@ export function ReservationForm({
   const isDetailField = (f: { key: string; kind: string }) =>
     f.kind === 'text' && !(category === 'transport' && PICKED_FIELDS.has(f.key)) && !(isFlight && f.key === 'company');
   const company = typeof values.fields.company === 'string' ? values.fields.company : '';
-
-  const stopButton = (field: 'from' | 'to', stop: Stop | null) => (
-    <Pressable
-      onPress={() => openStopPicker(field)}
-      accessibilityRole="button"
-      accessibilityLabel={t(field === 'from' ? 'stops.from' : 'stops.to')}
-      style={({ pressed }) => [
-        styles.dateButton,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        pressed && styles.pressed,
-      ]}
-    >
-      <IconSymbol name={field === 'from' ? 'stop.from' : 'stop.to'} size={20} color={color} />
-      <View style={styles.dateText}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {t(field === 'from' ? 'stops.from' : 'stops.to')}
-        </ThemedText>
-        {stop ? (
-          <ThemedText type="smallBold" numberOfLines={1}>
-            {stop.code ? `${stop.code} · ${stop.name}` : stop.name}
-          </ThemedText>
-        ) : (
-          <ThemedText themeColor="textSecondary">{t('stops.choose')}</ThemedText>
-        )}
-      </View>
-      {stop ? (
-        <Pressable
-          onPress={() => set({ [field]: null })}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('common.clear')}: ${t(field === 'from' ? 'stops.from' : 'stops.to')}`}
-        >
-          <IconSymbol name="xmark" size={16} color={theme.textSecondary} />
-        </Pressable>
-      ) : (
-        <IconSymbol name="chevron.right" size={18} color={theme.textSecondary} />
-      )}
-    </Pressable>
-  );
 
   const openLocationPicker = () => {
     const has = values.latitude !== null && values.longitude !== null;
@@ -400,8 +374,16 @@ export function ReservationForm({
           {/* Route: where a transport leaves from and arrives at (#104) */}
           {category === 'transport' && (
             <View style={[styles.section, styles.routeStops]}>
-              {stopButton('from', values.from)}
-              {stopButton('to', values.to)}
+              {(['from', 'to'] as const).map((field) => (
+                <StopField
+                  key={field}
+                  field={field}
+                  stop={values[field]}
+                  color={color}
+                  onPress={() => openStopPicker(field)}
+                  onClear={() => set({ [field]: null })}
+                />
+              ))}
               {isFlight && (
                 <Pressable
                   onPress={() => openStopPicker('airline')}

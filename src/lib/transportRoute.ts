@@ -8,8 +8,14 @@
  * Older plans only have the plain `from`/`to` text fields; they are read as
  * stops without coordinates. New saves also write those text fields, so the
  * plan form still shows them.
+ *
+ * Trips by road (car, taxi, walk, bicycle) also keep what the map said when
+ * the stops were picked, in `details.route.travel` (#118): the day then shows
+ * the same times every time, also offline. The plan's duration is that time
+ * plus the breaks.
  */
 import { categoryForType, type ItemType } from '@/constants/categories';
+import type { RoadProfile } from '@/lib/mapboxDirections';
 
 export type Stop = {
   name: string;
@@ -21,6 +27,30 @@ export type Stop = {
 };
 
 export type TransportRoute = { from: Stop | null; to: Stop | null };
+
+/** Travel time and distance from the map, and the breaks added to it (#118). */
+export type RouteTravel = {
+  /** How it was routed; a time by car doesn't hold once the plan is a walk. */
+  profile: RoadProfile;
+  minutes: number;
+  meters: number;
+  breakMinutes: number;
+};
+
+const ROAD_PROFILES: Partial<Record<ItemType, RoadProfile>> = {
+  car: 'driving',
+  taxi: 'driving',
+  walk: 'walking',
+  bicycle: 'cycling',
+};
+
+/**
+ * How the map routes this kind of trip, or null when it can't: Mapbox has no
+ * timetables, so flights, trains, buses, ferries and metros keep typed times.
+ */
+export function roadProfileFor(type: string): RoadProfile | null {
+  return ROAD_PROFILES[type as ItemType] ?? null;
+}
 
 /** What the stop search looks for: airports from our list, or a Mapbox category. */
 export type StopKind = 'airport' | 'railway_station' | 'bus_station' | 'boat_or_ferry' | 'any';
@@ -73,6 +103,45 @@ export function readRoute(details: unknown): TransportRoute {
     from: readStop(route.from) ?? textStop(fields.from),
     to: readStop(route.to) ?? textStop(fields.to),
   };
+}
+
+/** The stored map time of a road trip (#118), or null when it has none. */
+export function readTravel(item: { type: string; details: unknown }): RouteTravel | null {
+  const profile = roadProfileFor(item.type);
+  if (!profile || !routeEnds(item)) return null;
+  const travel = asObject(asObject(asObject(item.details).route).travel);
+  const { minutes, meters, breakMinutes } = travel;
+  if (travel.profile !== profile) return null;
+  if (typeof minutes !== 'number' || typeof meters !== 'number' || !(minutes >= 0) || !(meters >= 0)) return null;
+  return { profile, minutes, meters, breakMinutes: typeof breakMinutes === 'number' && breakMinutes > 0 ? breakMinutes : 0 };
+}
+
+/** Where a plan leaves you, as a stop: a trip's arrival, else its own place (#118). */
+export function endStop(item: {
+  type: string;
+  title: string;
+  details: unknown;
+  latitude: number | null;
+  longitude: number | null;
+}): Stop | null {
+  const ends = routeEnds(item);
+  if (ends) return ends[1];
+  if (item.latitude === null || item.longitude === null) return null;
+  const place = asObject(asObject(item.details).place);
+  return {
+    name: typeof place.name === 'string' && place.name ? place.name : item.title,
+    code: null,
+    address: typeof place.address === 'string' ? place.address : null,
+    latitude: item.latitude,
+    longitude: item.longitude,
+  };
+}
+
+/** Whether two routes have the same ends, so a stored map time still holds. */
+export function sameEnds(a: TransportRoute, b: TransportRoute): boolean {
+  const samePoint = (p: Stop | null, q: Stop | null) =>
+    hasStopLocation(p) && hasStopLocation(q) && p.latitude === q.latitude && p.longitude === q.longitude;
+  return samePoint(a.from, b.from) && samePoint(a.to, b.to);
 }
 
 export function hasStopLocation(stop: Stop | null): stop is Stop & { latitude: number; longitude: number } {

@@ -4,12 +4,41 @@
  * Directions request per segment serves both and is cached until the stops
  * change. A day is split into segments at transport legs (#104, dayRoute.ts).
  */
-import { useQueries } from '@tanstack/react-query';
+import { queryOptions, useQueries } from '@tanstack/react-query';
 import type { DayRoutePlan } from '@/lib/dayRoute';
-import { fetchDirections, type DirectionProfile, type RouteResponse } from '@/lib/mapboxDirections';
+import {
+  fetchDirections,
+  type DirectionProfile,
+  type RoadProfile,
+  type RouteResponse,
+} from '@/lib/mapboxDirections';
+import { roadProfileFor } from '@/lib/transportRoute';
 
 /** Mapbox Directions accepts up to 25 coordinates. */
 export const MAX_ROUTE_POINTS = 25;
+
+export function directionsQuery(profile: RoadProfile, coordinates: [number, number][]) {
+  return queryOptions({
+    queryKey: ['directions', profile, coordinates],
+    queryFn: () => fetchDirections(profile, coordinates),
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * The roads of the day's own trips (#118): a car, taxi, walking or bicycle
+ * plan is drawn along its road. Null for trips the map can't route (a flight)
+ * and until a road is known; those are drawn as a straight dashed line.
+ */
+export function useTripLegRoutes(plan: DayRoutePlan, items: { type: string }[]): (RouteResponse | null)[] {
+  const results = useQueries({
+    queries: plan.tripLegs.map((leg) => {
+      const profile = roadProfileFor(items[leg.itemIndex].type);
+      return { ...directionsQuery(profile ?? 'driving', [leg.from, leg.to]), enabled: profile !== null };
+    }),
+  });
+  return results.map((r, i) => (roadProfileFor(items[plan.tripLegs[i].itemIndex].type) ? (r.data ?? null) : null));
+}
 
 export function useDayRoute(profile: DirectionProfile, plan: DayRoutePlan, enabled = true) {
   const coordinates = plan.segments.map((segment) => segment.map((p) => p.coordinate));
@@ -18,10 +47,8 @@ export function useDayRoute(profile: DirectionProfile, plan: DayRoutePlan, enabl
 
   const results = useQueries({
     queries: coordinates.map((c, i) => ({
-      queryKey: ['directions', profile, c],
-      queryFn: () => fetchDirections(profile, c),
+      ...directionsQuery(profile, c),
       enabled: routable[i],
-      staleTime: Infinity,
     })),
   });
 

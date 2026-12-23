@@ -11,7 +11,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatTimeRange, toTimeString } from '@/lib/date';
 import type { ScheduledTime } from '@/lib/schedule';
 import type { DayTravelMode } from '@/lib/queries/trips';
-import { routeLabel } from '@/lib/transportRoute';
+import { readRoute, readTravel, routeLabel, stopLabel } from '@/lib/transportRoute';
+import { travelLabel } from '@/lib/travelLabel';
 import { formatDuration, readPlace } from '@/lib/validation/tripItem';
 
 type TripItem = Database['public']['Tables']['trip_items']['Row'];
@@ -84,7 +85,7 @@ export default function TripItemCard({
   moveLabel,
   moveIcon = 'calendar',
 }: TripItemCardProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
 
   // The name typed for an "other" subtype (#117), else the subtype's name.
@@ -96,6 +97,12 @@ export default function TripItemCard({
   // Computed time on a planned day (#72), else a fixed time or the duration (#71).
   const timeString = timeLabel(item, scheduled, hideDuration, t);
   const showClock = !item.start_at && !scheduled?.start;
+
+  // A trip's time from the map, and when it arrives where (#118). A guessed
+  // duration gives no arrival time.
+  const travel = readTravel(item);
+  const arrivesAt = category.key === 'transport' ? readRoute(item.details).to : null;
+  const endsAt = scheduled?.estimated ? null : (scheduled?.end ?? (item.end_at ? new Date(item.end_at) : null));
 
   const handleDelete = () => {
     showDialog(
@@ -175,6 +182,20 @@ export default function TripItemCard({
           </ThemedText>
         )}
       </View>
+
+      {travel ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {travelLabel(travel, t, language)}
+        </ThemedText>
+      ) : null}
+      {arrivesAt && endsAt ? (
+        <View style={styles.arrival}>
+          <IconSymbol name="stop.to" size={14} color={category.color} />
+          <ThemedText type="small" style={[styles.arrivalText, { color: category.color }]} numberOfLines={1}>
+            {t('travel.arrival').replace('{time}', toTimeString(endsAt)).replace('{name}', stopLabel(arrivesAt))}
+          </ThemedText>
+        </View>
+      ) : null}
 
       {item.notes ? (
         <ThemedText style={styles.notes} type="default" themeColor="textSecondary">
@@ -427,6 +448,16 @@ const styles = StyleSheet.create({
   cost: {
     fontSize: 14,
     fontWeight: 'bold',
+  },
+  arrival: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  arrivalText: {
+    flexShrink: 1,
+    fontWeight: '700',
   },
   notes: {
     fontSize: 14,
