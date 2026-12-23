@@ -274,7 +274,7 @@ export default function WeatherScreen() {
               })()}
 
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                {t('weatherScreen.hours').toLocaleUpperCase()}
+                {t('weatherScreen.hours').toLocaleUpperCase(language)}
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
                 {forecast.hours.map((hour, i) => {
@@ -298,7 +298,7 @@ export default function WeatherScreen() {
               </ScrollView>
 
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                {t('weatherScreen.days').toLocaleUpperCase()}
+                {t('weatherScreen.days').toLocaleUpperCase(language)}
               </ThemedText>
               <Card style={styles.daysCard}>
                 {forecast.days.map((day, i) => {

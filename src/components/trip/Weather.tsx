@@ -22,7 +22,7 @@ const RAIN_SHOWN_FROM = 20;
 
 /**
  * The weather icon, gently moving: the sun turns, rain and snow bob, clouds
- * drift. Still when the phone asks for reduced motion.
+ * (with or without a sun behind them) drift. Still when the phone asks for reduced motion.
  */
 export function WeatherIcon({
   weather,
@@ -41,7 +41,7 @@ export function WeatherIcon({
   useEffect(() => {
     if (!moving) return;
     progress.set(
-      kind === 'clear' || kind === 'partly'
+      kind === 'clear'
         ? withRepeat(withTiming(1, { duration: 12000, easing: Easing.linear }), -1)
         : withRepeat(
             withSequence(
@@ -56,8 +56,8 @@ export function WeatherIcon({
 
   const style = useAnimatedStyle(() => {
     const p = progress.get();
-    if (kind === 'clear' || kind === 'partly') return { transform: [{ rotate: `${p * 360}deg` }] };
-    if (kind === 'cloudy' || kind === 'fog') return { transform: [{ translateX: (p - 0.5) * 4 }] };
+    if (kind === 'clear') return { transform: [{ rotate: `${p * 360}deg` }] };
+    if (kind === 'partly' || kind === 'cloudy' || kind === 'fog') return { transform: [{ translateX: (p - 0.5) * 4 }] };
     return { transform: [{ translateY: (p - 0.5) * 4 }] };
   });
 

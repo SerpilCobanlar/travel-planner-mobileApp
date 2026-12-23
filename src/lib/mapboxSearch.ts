@@ -16,6 +16,20 @@ export interface PlaceSuggestion {
   /** Address or "city, country" line to tell similar names apart. */
   address: string | null;
   featureType: string;
+  /** Mapbox's categories, e.g. "museum"; none for many holiday rentals. */
+  categories: string[];
+}
+
+/**
+ * Roughly Japan, without Korea, Jeju and Vladivostok. Mapbox knows Japan's
+ * places (temples, shops, museums) only when asked in Japanese (#128): in any
+ * other language a search returns neighborhoods with a similar name.
+ */
+export function isInJapan([lng, lat]: [number, number]): boolean {
+  if (lng < 122.9 || lng > 146 || lat < 24 || lat > 45.6) return false;
+  if (lng < 128 && lat > 31) return false;
+  if (lng < 129.7 && lat > 34) return false;
+  return !(lng < 139 && lat > 41);
 }
 
 export interface Place {
@@ -46,6 +60,8 @@ interface SuggestResponse {
     mapbox_id: string;
     name: string;
     feature_type: string;
+    poi_category?: string[];
+    poi_category_ids?: string[];
     full_address?: string;
     place_formatted?: string;
   }[];
@@ -63,20 +79,42 @@ interface RetrieveResponse {
   }[];
 }
 
-export async function suggestPlaces(
-  query: string,
-  options: {
-    sessionToken: string;
-    language: string;
-    /** [longitude, latitude] to favor nearby results (e.g. the map center). */
-    proximity?: [number, number];
-    /** Limit results to these feature types, e.g. ['place', 'region', 'country'] for a trip destination. */
-    types?: string[];
-    /** Only POIs of these Mapbox categories, e.g. ['railway_station'] (#104). */
-    poiCategories?: string[];
-    signal?: AbortSignal;
-  }
-): Promise<PlaceSuggestion[]> {
+type SuggestOptions = {
+  sessionToken: string;
+  language: string;
+  /** [longitude, latitude] to favor nearby results (e.g. the map center). */
+  proximity?: [number, number];
+  /** Limit results to these feature types, e.g. ['place', 'region', 'country'] for a trip destination. */
+  types?: string[];
+  /** Only POIs of these Mapbox categories, e.g. ['railway_station'] (#104). */
+  poiCategories?: string[];
+  signal?: AbortSignal;
+};
+
+/** Temple, shrine, sight, museum, park: Mapbox names categories in the language of the search. */
+const JAPAN_SIGHTS = /寺院|神社|観光名所|博物館|美術館|公園/;
+
+export async function suggestPlaces(query: string, options: SuggestOptions): Promise<PlaceSuggestion[]> {
+  const inJapan = options.language !== 'ja' && options.proximity && isInJapan(options.proximity);
+  if (!inJapan) return suggestIn(query, options);
+
+  // Places from the Japanese search first, then the rest (cities, addresses).
+  // Holiday rentals named after a temple have no category; they go last.
+  const rank = (p: PlaceSuggestion) =>
+    p.categories.some((c) => JAPAN_SIGHTS.test(c)) ? 0 : p.categories.length > 0 ? 1 : 2;
+  const [places, others] = await Promise.all([
+    suggestIn(query, { ...options, language: 'ja' }),
+    suggestIn(query, options),
+  ]);
+  const found = places
+    .filter((p) => p.featureType === 'poi')
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 6);
+  const ids = new Set(found.map((p) => p.id));
+  return [...found, ...others.filter((p) => !ids.has(p.id))].slice(0, 8);
+}
+
+async function suggestIn(query: string, options: SuggestOptions): Promise<PlaceSuggestion[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
@@ -103,6 +141,7 @@ export async function suggestPlaces(
       name: s.name,
       address: s.full_address ?? s.place_formatted ?? null,
       featureType: s.feature_type,
+      categories: s.poi_category_ids ?? s.poi_category ?? [],
     }));
 }
 
@@ -156,7 +195,8 @@ export async function reversePlace(
   const params = new URLSearchParams({
     longitude: String(longitude),
     latitude: String(latitude),
-    language: options.language,
+    // In Turkish an address in Japan comes back in Japanese; English is readable (#128).
+    language: isInJapan([longitude, latitude]) && options.language !== 'ja' ? 'en' : options.language,
     access_token: getToken(),
   });
   const response = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?${params}`, {

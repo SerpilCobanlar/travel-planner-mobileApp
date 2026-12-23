@@ -11,7 +11,7 @@ import TripItemCard from '@/components/TripItemCard';
 import { useTripDays, useTripItems } from '@/lib/queries/trips';
 import { isStay } from '@/lib/reservations';
 import type { DirectionProfile } from '@/lib/mapboxDirections';
-import { buildMapLegs, markerColors, planDayRoute, type MapLeg, type TripLeg } from '@/lib/dayRoute';
+import { buildMapLegs, LEG_COLORS, markerColors, planDayRoute, type MapLeg, type TripLeg } from '@/lib/dayRoute';
 import { useDayRoute, useTripLegRoutes } from '@/lib/queries/directions';
 import { iconForType, readCustomType } from '@/constants/categories';
 import { formatDistance, formatDuration } from '@/lib/validation/tripItem';
@@ -23,8 +23,11 @@ import { showDialog } from '@/components/ui/Dialog';
 initializeMapbox();
 
 const NO_LEGS: TripLeg[] = [];
-/** Pixels to the right of the road, in the direction of travel. */
-const LEG_OFFSET = 2.5;
+/**
+ * Pixels to the right of the road, in the direction of travel. Only close up:
+ * from afar the offset makes spikes at sharp bends (#128).
+ */
+const LEG_OFFSET = ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 2.5] as unknown as number;
 /** The style is named so its label layer is sure to exist. */
 const MAP_STYLE = 'mapbox://styles/mapbox/streets-v12';
 /** Lines go under the street names, and so also under the plans' markers. */
@@ -320,27 +323,36 @@ export default function DayMapScreen() {
                   lineDasharray: [2, 2],
                 }}
               />
-              {/* Arrows along the line show which way the route goes (#49).
-                  keepUpright must be off, or arrows flip on westbound parts. */}
-              <Mapbox.SymbolLayer
-                id="legArrows"
-                belowLayerID={LINES_BELOW}
-                filter={['!', ['get', 'dashed']]}
-                style={{
-                  symbolPlacement: 'line',
-                  symbolSpacing: 80,
-                  textField: '>',
-                  textSize: 16,
-                  textColor: ['get', 'color'],
-                  textOpacity: legOpacity,
-                  textHaloColor: '#ffffff',
-                  textHaloWidth: 1.5,
-                  textKeepUpright: false,
-                  textRotationAlignment: 'map',
-                  textAllowOverlap: true,
-                  textIgnorePlacement: true,
-                }}
-              />
+            </Mapbox.ShapeSource>
+          )}
+          {/* Arrows along the line show which way the route goes (#49).
+              keepUpright must be off, or arrows flip on westbound parts.
+              One layer per colour: within a layer Mapbox joins lines with
+              the same text, and they all took the first one's colour. */}
+          {legs.length > 0 && (
+            <Mapbox.ShapeSource id="legArrowSource" shape={legShape}>
+              {LEG_COLORS.map((color) => (
+                <Mapbox.SymbolLayer
+                  key={color}
+                  id={`legArrows-${color.slice(1)}`}
+                  belowLayerID={LINES_BELOW}
+                  filter={['all', ['!', ['get', 'dashed']], ['==', ['get', 'color'], color]]}
+                  style={{
+                    symbolPlacement: 'line',
+                    symbolSpacing: 80,
+                    textField: '>',
+                    textSize: 16,
+                    textColor: color,
+                    textOpacity: legOpacity,
+                    textHaloColor: '#ffffff',
+                    textHaloWidth: 1.5,
+                    textKeepUpright: false,
+                    textRotationAlignment: 'map',
+                    textAllowOverlap: true,
+                    textIgnorePlacement: true,
+                  }}
+                />
+              ))}
             </Mapbox.ShapeSource>
           )}
 

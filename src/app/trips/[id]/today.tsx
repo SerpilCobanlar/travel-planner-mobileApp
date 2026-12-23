@@ -253,7 +253,7 @@ export default function TodayScreen() {
 
           <View style={styles.section}>
             <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-              {t('today.todaysPlan').toLocaleUpperCase()}
+              {t('today.todaysPlan').toLocaleUpperCase(language)}
             </ThemedText>
             {items.length === 0 ? (
               <ThemedText themeColor="textSecondary">{t('today.noPlans')}</ThemedText>
@@ -274,7 +274,7 @@ export default function TodayScreen() {
           {mode === 'free' && ideas.length > 0 && (
             <View style={styles.section}>
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                {t('today.suggestions').toLocaleUpperCase()}
+                {t('today.suggestions').toLocaleUpperCase(language)}
               </ThemedText>
               {byDistance(ideas, location).map((idea) => (
                 <PlanRow

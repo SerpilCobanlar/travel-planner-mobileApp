@@ -8,10 +8,11 @@
  * Live updates come through the trip's realtime channel (#69).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, TouchableOpacity, View } from 'react-native';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { showDialog } from '@/components/ui/Dialog';
 import { IconSymbol } from '@/components/ui/IconSymbol';
+import { KeyboardFill } from '@/components/ui/KeyboardFill';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation, type TranslationKey } from '@/localization';
 import {
@@ -350,7 +351,7 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
 
   // The add row of the last list sits low on the screen; keep it above the keyboard.
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior="padding">
+    <KeyboardFill>
     <ScrollView
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -403,14 +404,11 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
 
       {SECTIONS.map(renderSection)}
     </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardFill>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   container: {
     padding: 16,
     paddingBottom: 120,

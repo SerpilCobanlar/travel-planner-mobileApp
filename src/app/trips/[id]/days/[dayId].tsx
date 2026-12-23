@@ -190,7 +190,7 @@ export default function DayDetailScreen() {
     return (
       <View style={styles.headerContainer}>
         <ThemedText style={styles.tripTitle} type="default" themeColor="textSecondary">
-          {trip.title}
+          {trip.title.toLocaleUpperCase(language)}
         </ThemedText>
 
         <View style={styles.dayTitleRow}>
@@ -398,7 +398,6 @@ const styles = StyleSheet.create({
   tripTitle: {
     fontSize: 14,
     marginBottom: 4,
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   dayTitleRow: {

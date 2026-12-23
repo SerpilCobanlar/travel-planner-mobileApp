@@ -49,7 +49,7 @@ function greetingKey(hour: number): TranslationKey {
  * trips grouped as ongoing, upcoming and past. Public trips live in Discover.
  */
 export default function HomeScreen() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const { activeTheme } = usePreferences();
   const router = useRouter();
@@ -202,7 +202,8 @@ export default function HomeScreen() {
 
   const header = (
     <View>
-      <View style={[styles.panel, { backgroundColor: theme.surface }, elevation(activeTheme)]}>
+      {/* The key: see Card, square shadows after a theme change (#128). */}
+      <View key={activeTheme} style={[styles.panel, { backgroundColor: theme.surface }, elevation(activeTheme)]}>
         <ThemedText type="subtitle" style={styles.greetingTitle} numberOfLines={1}>
           {t(greetingKey(new Date().getHours()))}
           {username ? `, ${username}` : ''}
@@ -298,7 +299,7 @@ export default function HomeScreen() {
               style={({ pressed }) => [styles.sectionHeader, pressed && styles.pressed]}
             >
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionHeaderText}>
-                {t(section.title).toLocaleUpperCase()} ({section.count})
+                {t(section.title).toLocaleUpperCase(language)} ({section.count})
               </ThemedText>
               <IconSymbol name={open ? 'chevron.up' : 'chevron.down'} size={16} color={theme.textSecondary} />
             </Pressable>

@@ -24,6 +24,7 @@ import {
   staysByDay,
 } from '@/lib/reservations';
 import type { ScheduledTime } from '@/lib/schedule';
+import { orderDayItems } from '@/lib/planOrder';
 import { routeLabel } from '@/lib/transportRoute';
 import { readFields, readPlace } from '@/lib/validation/tripItem';
 import type { TranslationKey } from '@/localization';
@@ -91,6 +92,12 @@ export type ShareOutline = {
 
 type ShareTrip = Pick<Trip, 'title' | 'start_date' | 'end_date' | 'destination_name'>;
 
+/** "Bus to Rome (Esenler → Rome)"; a plan already named after its route isn't told twice (#128). */
+function titleText(item: TripItem): string {
+  const route = routeLabel(item);
+  return route && route !== item.title ? `${item.title} (${route})` : item.title;
+}
+
 function placeText(item: TripItem): string | null {
   const place = readPlace(item.details);
   if (!place) return null;
@@ -112,15 +119,12 @@ function dayOutline(
   t: Translate,
   schedule?: Map<string, ScheduledTime>
 ): ShareDay {
-  const plans = items
-    .filter((i) => i.trip_day_id === day.id && !i.is_private && !isStay(i))
-    .sort((a, b) => a.sort_order - b.sort_order)
+  const plans = orderDayItems(items.filter((i) => i.trip_day_id === day.id && !i.is_private && !isStay(i)))
     .map((item) => {
-      const route = routeLabel(item);
       return {
         time: timeText(item, schedule?.get(item.id)),
         emoji: emojiFor(item.type),
-        title: route ? `${item.title} (${route})` : item.title,
+        title: titleText(item),
         place: placeText(item),
         mapUrl:
           item.latitude !== null && item.longitude !== null
@@ -178,10 +182,9 @@ function reservationOutline(trip: ShareTrip, days: TripDay[], items: TripItem[],
           });
           const place = placeText(item);
           if (place) details.push(place);
-          const route = routeLabel(item);
           return {
             emoji: emojiFor(item.type),
-            title: route ? `${item.title} (${route})` : item.title,
+            title: titleText(item),
             when,
             details,
           };

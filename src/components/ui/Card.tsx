@@ -14,7 +14,10 @@ export function Card({ children, padded = true, style, ...props }: CardProps) {
   const { activeTheme } = usePreferences();
 
   return (
-    <View 
+    <View
+      // Android keeps the old square outline for the shadow when a card gets
+      // one later, so a theme change starts a new view (#128).
+      key={activeTheme}
       style={[
         styles.card,
         { backgroundColor: theme.surface },

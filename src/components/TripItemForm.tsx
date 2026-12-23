@@ -508,7 +508,9 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
           <View style={styles.subtypeHeader}>
             <View style={[styles.subtypeBar, { backgroundColor: category.color }]} />
             <ThemedText style={[styles.subtypeTitle, { color: category.color }]}>
-              {t('item.subtypeTitle').replace('{category}', t(`item.categories.${category.key}` as TranslationKey))}
+              {t('item.subtypeTitle')
+                .replace('{category}', t(`item.categories.${category.key}` as TranslationKey))
+                .toLocaleUpperCase(language)}
             </ThemedText>
           </View>
           <View style={styles.subtypeChips}>
@@ -1024,7 +1026,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: '800',
     letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   subtypeChips: {
     flexDirection: 'row',
