@@ -240,7 +240,7 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
           style={[
             styles.checkbox,
             {
-              borderColor: item.is_done ? theme.secondary : theme.border,
+              borderColor: item.is_done ? theme.secondary : theme.textSecondary,
               backgroundColor: item.is_done ? theme.secondary : 'transparent',
             },
           ]}
@@ -263,7 +263,7 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
             </View>
           ) : assignee && !canEdit ? (
             <ThemedText type="small" themeColor="textSecondary">
-              {t('checklist.takenBy').replace('{username}', assignee)}
+              {t(`checklist.takenBy.${item.kind}` as TranslationKey).replace('{username}', assignee)}
             </ThemedText>
           ) : null}
         </View>
@@ -282,7 +282,7 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
               style={[styles.claimText, { color: mine ? theme.onPrimary : assignee ? theme.textSecondary : theme.primary }]}
               numberOfLines={1}
             >
-              {mine ? t('checklist.mine') : assignee ? `@${assignee}` : t('checklist.claim')}
+              {mine ? t('checklist.mine') : assignee ? `@${assignee}` : t(`checklist.claim.${item.kind}` as TranslationKey)}
             </ThemedText>
           </TouchableOpacity>
         )}
@@ -317,7 +317,7 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
               accessibilityState={{ checked: isPrivate, disabled: !canEdit }}
               accessibilityLabel={t('checklist.personal')}
             >
-              <IconSymbol name="lock" size={18} color={isPrivate ? theme.primary : theme.border} filled={isPrivate} />
+              <IconSymbol name="lock" size={18} color={isPrivate ? theme.primary : theme.textSecondary} filled={isPrivate} />
             </Pressable>
             <RNTextInput
               value={drafts[kind]}
@@ -336,7 +336,7 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
               accessibilityRole="button"
               accessibilityLabel={t('checklist.add')}
             >
-              <IconSymbol name="plus" size={22} color={drafts[kind].trim() ? theme.primary : theme.border} />
+              <IconSymbol name="plus" size={22} color={drafts[kind].trim() ? theme.primary : theme.textSecondary} />
             </Pressable>
           </View>
         )}

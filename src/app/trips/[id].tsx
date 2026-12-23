@@ -213,7 +213,7 @@ export default function TripDetailScreen() {
       <ShareSheet
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
-        outline={shareOpen ? shareOutline(trip, days, allItems, t) : null}
+        outline={shareOpen ? shareOutline(trip, days, allItems, t, language) : null}
         hint={t('share.tripHint')}
       />
 
