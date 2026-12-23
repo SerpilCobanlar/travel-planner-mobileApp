@@ -11,6 +11,7 @@ import { TextInput } from '@/components/ui/TextInput';
 import { Button } from '@/components/ui/Button';
 import { CalendarSheet } from '@/components/ui/CalendarSheet';
 import { IconSymbol } from '@/components/ui/IconSymbol';
+import { useScreenScrollTo } from '@/components/ui/Screen';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { FieldError } from '@/components/ui/FieldError';
 import { CoverPicker } from '@/components/trip/CoverPicker';
@@ -35,6 +36,7 @@ interface TripFormProps {
 export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: TripFormProps) {
   const { t, language } = useTranslation();
   const theme = useTheme();
+  const scrollTo = useScreenScrollTo();
   const [serverError, setServerError] = React.useState<string | null>(null);
 
   const {
@@ -66,6 +68,9 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
     } catch (err) {
       setServerError(err instanceof Error && err.message ? err.message : t('auth.error'));
     }
+  }, (formErrors) => {
+    // The title is near the top, the button at the bottom: bring its error into view.
+    if (formErrors.title) scrollTo(0);
   });
 
   return (

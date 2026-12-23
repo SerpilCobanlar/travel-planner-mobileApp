@@ -1,8 +1,8 @@
 /**
  * Discover tab data (#18): other users' public trips, each with a map pin.
  *
- * Trips have no location of their own, so a trip's pin is its first plan that
- * has coordinates: earliest day first, then the day's plan order (`planOrder.ts`),
+ * A trip's pin is its destination. Without one it is its first plan that has
+ * coordinates: earliest day first, then the day's plan order (`planOrder.ts`),
  * the same order the day screen shows.
  *
  * The key lives under `tripKeys.lists()`, so any trip/plan change that already
@@ -17,7 +17,7 @@ const MAX_DISCOVER_TRIPS = 100;
 
 export interface DiscoverTrip {
   trip: Trip;
-  /** [longitude, latitude] of the trip's first located plan; null if no plan has a location. */
+  /** [longitude, latitude] of its destination, else of its first located plan; null when it has neither. */
   start: [number, number] | null;
   /** Owner's username, shown on the card; null if the profile couldn't be read. */
   ownerUsername: string | null;
@@ -91,7 +91,11 @@ async function fetchDiscoverTrips(userId: string | undefined): Promise<DiscoverT
 
   return trips.map((trip) => ({
     trip,
-    start: firstLocation(plansByTrip.get(trip.id) ?? [], dayNumbers),
+    // A trip often starts with the flight from home, so the destination comes first (#128).
+    start:
+      trip.destination_lat !== null && trip.destination_lng !== null
+        ? [trip.destination_lng, trip.destination_lat]
+        : firstLocation(plansByTrip.get(trip.id) ?? [], dayNumbers),
     ownerUsername: usernames.get(trip.owner_id) ?? null,
   }));
 }

@@ -32,6 +32,7 @@ import {
 } from '@/lib/queries/trips';
 import { isReservation, isStay } from '@/lib/reservations';
 import { readRoute, readTravel, stopLabel } from '@/lib/transportRoute';
+import { formatMoney } from '@/lib/money';
 import { travelLabel } from '@/lib/travelLabel';
 import { formatDuration, readFields, readPlace } from '@/lib/validation/tripItem';
 import { useTranslation, type TranslationKey } from '@/localization';
@@ -252,7 +253,7 @@ export default function PlanDetailScreen() {
           {travel ? row('timer', t('travel.fromMap'), travelLabel(travel, t, language)) : null}
           {duration && !travel && !(scheduled?.end || item.end_at) ? row('timer', t('item.duration'), duration) : null}
           {item.cost !== null && item.currency !== null
-            ? row('creditcard', t('planDetail.cost'), `${item.cost} ${item.currency}`)
+            ? row('creditcard', t('planDetail.cost'), formatMoney(item.cost, item.currency, language))
             : null}
         </Card>
 

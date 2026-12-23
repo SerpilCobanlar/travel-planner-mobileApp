@@ -8,6 +8,7 @@ import { clearOfflineAttachments } from '@/lib/offlineFiles';
 import { resetOfflinePrefetch, useOfflinePrefetch } from '@/lib/offlinePrefetch';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import {
   useFonts,
   Nunito_400Regular,
@@ -85,6 +86,8 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={activeTheme === 'dark' ? DarkTheme : DefaultTheme}>
+      {/* Follows the app's theme, which can differ from the phone's (#128). */}
+      <StatusBar style={activeTheme === 'dark' ? 'light' : 'dark'} />
       <AnimatedSplashOverlay />
       {/* Pushed screens (trips, days, plans, maps) show a native header with a
           back button; auth and tab screens hide it. Screens set their own title. */}

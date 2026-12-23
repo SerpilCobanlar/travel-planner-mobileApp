@@ -99,7 +99,8 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    height: 48,
+    minHeight: 48,
+    paddingVertical: 6,
     borderRadius: BorderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
@@ -107,6 +108,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   text: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontWeight: '700',
   },
   icon: {

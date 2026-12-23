@@ -526,7 +526,7 @@ export function ReservationForm({
                     <TextInput
                       value={typeof values.fields[field.key] === 'string' ? (values.fields[field.key] as string) : ''}
                       onChangeText={(text) => set({ fields: { ...values.fields, [field.key]: text } })}
-                      placeholder={t(`item.fields.${field.key}` as TranslationKey)}
+                      accessibilityLabel={t(`item.fields.${field.key}` as TranslationKey)}
                       maxLength={80}
                       autoCapitalize={field.key === 'pnr' ? 'characters' : 'sentences'}
                     />

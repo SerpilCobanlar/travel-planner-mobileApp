@@ -9,6 +9,7 @@ import type { Database } from '@/types/database.types';
 import { useTranslation, TranslationKey } from '@/localization';
 import { useTheme } from '@/hooks/use-theme';
 import { formatTimeRange, toTimeString } from '@/lib/date';
+import { formatMoney } from '@/lib/money';
 import type { ScheduledTime } from '@/lib/schedule';
 import type { DayTravelMode } from '@/lib/queries/trips';
 import { readRoute, readTravel, routeLabel, stopLabel } from '@/lib/transportRoute';
@@ -178,7 +179,7 @@ export default function TripItemCard({
 
         {item.cost !== null && item.currency !== null && (
           <ThemedText style={styles.cost} type="default">
-            {item.cost} {item.currency}
+            {formatMoney(item.cost, item.currency, language)}
           </ThemedText>
         )}
       </View>

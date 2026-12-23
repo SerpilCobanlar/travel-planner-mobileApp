@@ -102,6 +102,8 @@ function ReservationCard({
 
   return (
     <Pressable
+      // See Card: square shadows after a theme change (#128).
+      key={activeTheme}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
@@ -224,7 +226,7 @@ export function ReservationsPanel({
   canEdit: boolean;
 }) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const router = useRouter();
   const attachmentsQuery = useTripAttachments(tripId);
   const secretsQuery = useTripItemSecrets(tripId);
@@ -391,7 +393,7 @@ export function ReservationsPanel({
             {RESERVATION_ORDER.filter((key) => groups[key].length > 0).map((key) => (
               <View key={key} style={styles.section}>
                 <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                  {t(`reservations.${key}` as TranslationKey).toLocaleUpperCase()} ({groups[key].length})
+                  {t(`reservations.${key}` as TranslationKey).toLocaleUpperCase(language)} ({groups[key].length})
                 </ThemedText>
                 {groups[key].map((entry) => (
                   <ReservationCard

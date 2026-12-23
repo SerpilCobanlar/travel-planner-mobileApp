@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -44,6 +45,12 @@ export function BottomSheet({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+
+  // Let go of the field behind the sheet, or Android brings the keyboard back
+  // over the form when the sheet closes (#128).
+  useEffect(() => {
+    if (visible) Keyboard.dismiss();
+  }, [visible]);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>

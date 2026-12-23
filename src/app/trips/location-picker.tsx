@@ -35,13 +35,23 @@ const TAP_SLOP = 12;
 /** A picked point's name: a labelled place or search result, or an address (#116). */
 type PickedPlace = Place & { isAddress?: boolean };
 
-/** The name of a labelled place (shop, museum, station...) drawn on the map at a tap. */
-function placeNameFrom(features: GeoJSON.Feature[] | undefined): string | null {
+/** Letters a Turkish or English reader can read. */
+const LATIN_NAME = /^[\u0000-\u024F\u1E00-\u1EFF\u2000-\u206F\u20A0-\u20CF\u2100-\u214F]+$/;
+
+/**
+ * The name of a labelled place (shop, museum, station...) drawn on the map at a
+ * tap: in the app's language if the map has it, else the local name when it's
+ * in Latin letters, else the English one the label shows (#128).
+ */
+function placeNameFrom(features: GeoJSON.Feature[] | undefined, language: string): string | null {
   for (const feature of features ?? []) {
     const p = feature.properties ?? {};
     // Places carry a "maki" icon; street and city labels don't.
     if (feature.geometry?.type === 'Point' && typeof p.name === 'string' && p.name && typeof p.maki === 'string') {
-      return p.name;
+      const inLanguage = p[`name_${language}`];
+      if (typeof inLanguage === 'string' && inLanguage) return inLanguage;
+      if (LATIN_NAME.test(p.name)) return p.name;
+      return typeof p.name_en === 'string' && p.name_en ? p.name_en : p.name;
     }
   }
   return null;
@@ -340,7 +350,7 @@ export default function LocationPickerScreen() {
           [],
           null
         );
-        name = placeNameFrom(found?.features);
+        name = placeNameFrom(found?.features, language);
       }
     } catch (error) {
       console.warn('MAP_QUERY_FEATURES_ERROR', error);

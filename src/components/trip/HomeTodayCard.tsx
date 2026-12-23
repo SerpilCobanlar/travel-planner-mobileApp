@@ -44,6 +44,8 @@ export function HomeTodayCard({ tripId, title, caption }: { tripId: string; titl
 
   return (
     <Pressable
+      // See Card: square shadows after a theme change (#128).
+      key={activeTheme}
       onPress={openToday}
       accessibilityRole="button"
       style={({ pressed }) => [

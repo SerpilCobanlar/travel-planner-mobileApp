@@ -274,7 +274,7 @@ export const dictionaries = {
     },
     // Discover
     discover: {
-      mapHint: 'Haritada yalnızca konumlu planı olan geziler görünür.',
+      mapHint: 'Haritada yalnızca varış yeri ya da konumlu planı olan geziler görünür.',
       tripCountOne: 'gezi',
       tripCountOther: 'gezi',
       closeCard: 'Kartı kapat',
@@ -1163,7 +1163,7 @@ export const dictionaries = {
     },
     // Discover
     discover: {
-      mapHint: 'Only trips with at least one located plan appear on the map.',
+      mapHint: 'Only trips with a destination or a located plan appear on the map.',
       tripCountOne: 'trip',
       tripCountOther: 'trips',
       closeCard: 'Close card',

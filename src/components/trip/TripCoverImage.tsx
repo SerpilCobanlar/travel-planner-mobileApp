@@ -69,14 +69,8 @@ export function TripCoverImage({
         </View>
       )}
 
-      {/* Bottom shade for text on top; a few stacked layers stand in for a gradient. */}
-      {children ? (
-        <View style={styles.shade} pointerEvents="none">
-          <View style={[styles.shadeLayer, { opacity: 0.12 }]} />
-          <View style={[styles.shadeLayer, { opacity: 0.22 }]} />
-          <View style={[styles.shadeLayer, { opacity: 0.32 }]} />
-        </View>
-      ) : null}
+      {/* Bottom shade for text on top. */}
+      {children ? <View style={styles.shade} pointerEvents="none" /> : null}
 
       {children}
 
@@ -115,12 +109,7 @@ const styles = StyleSheet.create({
   },
   shade: {
     ...StyleSheet.absoluteFill,
-    justifyContent: 'flex-end',
-  },
-  shadeLayer: {
-    height: '22%',
-    backgroundColor: '#000',
-    marginTop: -1,
+    experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0) 25%, rgba(0,0,0,0.45) 100%)',
   },
   credit: {
     position: 'absolute',
