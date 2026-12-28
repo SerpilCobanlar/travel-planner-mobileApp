@@ -416,7 +416,7 @@ export default function LocationPickerScreen() {
         {/* The crosshair must be centered on the map only (not map + footer),
             because the selected coordinate is the map's center. */}
         <View style={styles.mapArea}>
-          <Mapbox.MapView
+          <Mapbox.MapView scaleBarEnabled={false}
             ref={mapRef}
             style={styles.map}
             onPress={handleMapPress}

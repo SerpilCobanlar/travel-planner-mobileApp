@@ -268,7 +268,7 @@ export default function DayMapScreen() {
     <Screen safeArea={false} padded={false}>
       <Stack.Screen options={{ title: t('trip.dayMap') }} />
       <View style={styles.container}>
-        <Mapbox.MapView style={styles.map} styleURL={MAP_STYLE} onPress={() => setSelectedLegKey(null)}>
+        <Mapbox.MapView scaleBarEnabled={false} style={styles.map} styleURL={MAP_STYLE} onPress={() => setSelectedLegKey(null)}>
           {cameraSettings && (
             <Mapbox.Camera ref={cameraRef} {...cameraSettings} />
           )}

@@ -90,7 +90,7 @@ export default function PlanPlaceScreen() {
     <Screen safeArea={false} padded={false}>
       <Stack.Screen options={{ title: t('planDetail.place') }} />
       <View style={styles.container}>
-        <Mapbox.MapView style={styles.map}>
+        <Mapbox.MapView scaleBarEnabled={false} style={styles.map}>
           <Mapbox.Camera {...camera} animationDuration={0} />
           {from && to ? (
             <Mapbox.ShapeSource

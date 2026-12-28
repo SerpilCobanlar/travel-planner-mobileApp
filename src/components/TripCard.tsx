@@ -73,7 +73,7 @@ export default function TripCard({
             </View>
           )}
         </View>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
           {ownerUsername ? `@${ownerUsername} · ${subtitle}` : subtitle}
         </ThemedText>
       </View>

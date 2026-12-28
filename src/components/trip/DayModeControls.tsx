@@ -21,6 +21,8 @@ interface DayModeControlsProps {
   day: TripDay;
   canEdit: boolean;
   /** Plans with a location on this day; "Turn into planned" needs a few. */
+  /** The day has plans, which a free day keeps below. */
+  hasPlans: boolean;
   locatedCount: number;
   /** Shown under the planned day settings (route loading, too many stops...). */
   routeNote: string | null;
@@ -31,6 +33,7 @@ interface DayModeControlsProps {
 export function DayModeControls({
   day,
   canEdit,
+  hasPlans,
   locatedCount,
   routeNote,
   onChange,
@@ -111,7 +114,7 @@ export function DayModeControls({
             {t('day.freeTitle')}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {t('day.freeText')}
+            {hasPlans ? `${t('day.freeText')} ${t('day.freeSaved')}` : t('day.freeText')}
           </ThemedText>
         </View>
       )}

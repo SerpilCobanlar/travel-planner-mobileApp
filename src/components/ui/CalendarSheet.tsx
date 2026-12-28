@@ -77,7 +77,9 @@ export function CalendarSheet({
   const canPrev = month > firstMonth;
   const canNext = month < lastMonth;
 
+  // Always six rows, so the arrows stay in place from month to month (#129).
   const weeks = monthWeeks(month);
+  while (weeks.length < 6) weeks.push(Array<null>(7).fill(null));
 
   const weekdays = Array.from(
     { length: 7 },
@@ -203,6 +205,12 @@ export function CalendarSheet({
                     >
                       {Number(day.slice(8))}
                     </ThemedText>
+                    {day === today && (
+                      <View
+                        pointerEvents="none"
+                        style={[styles.today, { backgroundColor: selected ? theme.onPrimary : theme.primary }]}
+                      />
+                    )}
                   </Pressable>
                 </View>
               );
@@ -290,6 +298,14 @@ const styles = StyleSheet.create({
     height: 34,
     borderTopLeftRadius: 17,
     borderBottomLeftRadius: 17,
+  },
+  // A dot under today's number.
+  today: {
+    position: 'absolute',
+    bottom: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   status: {
     textAlign: 'center',

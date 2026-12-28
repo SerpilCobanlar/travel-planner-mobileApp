@@ -5,7 +5,11 @@ import { CategoryIconView } from '@/components/ui/IconSymbol';
 import { CATEGORIES } from '@/constants/categories';
 import type { TripItem } from '@/lib/queries/trips';
 import { readStay, type DayStays } from '@/lib/reservations';
+import { usePreferences } from '@/context/PreferencesContext';
 import { useTranslation } from '@/localization';
+
+/** The stay brown, lightened to stay readable as text on dark (#129). */
+const DARK_STAY = '#D2A679';
 
 /**
  * Stays on a day (#76): "Check-in: X · 15:00", "Tonight: X" and
@@ -22,8 +26,10 @@ export function StayLines({
   onPress?: (item: TripItem) => void;
 }) {
   const { t } = useTranslation();
+  const { activeTheme } = usePreferences();
   if (!stays) return null;
-  const { color, icon } = CATEGORIES.stay;
+  const { icon } = CATEGORIES.stay;
+  const color = activeTheme === 'dark' ? DARK_STAY : CATEGORIES.stay.color;
 
   const lines: { key: string; item: TripItem; text: string; time: string | null; kind: 'in' | 'night' | 'out' }[] = [];
   if (!compact) {

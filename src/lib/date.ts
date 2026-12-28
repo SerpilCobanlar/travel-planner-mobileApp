@@ -54,18 +54,21 @@ const LABEL_FORMATS = {
 export function formatDayLabel(
   day: string | null | undefined,
   language: DateLanguage,
-  { long = false }: { long?: boolean } = {}
+  { long = false, hideYear = false }: { long?: boolean; hideYear?: boolean } = {}
 ): string {
   if (!day) return '';
   const date = parseDayDate(day);
   if (!isValid(date)) return day;
   const formats = LABEL_FORMATS[language];
-  const otherYear = date.getFullYear() !== new Date().getFullYear();
+  const otherYear = !hideYear && date.getFullYear() !== new Date().getFullYear();
   const pattern = long ? (otherYear ? formats.longYear : formats.long) : otherYear ? formats.shortYear : formats.short;
   return format(date, pattern, { locale: language === 'tr' ? tr : enUS });
 }
 
-/** "20 Ara Cmt → 22 Ara Pzt"; one day reads as that day alone. */
+/**
+ * "20 Ara Cmt → 22 Ara Pzt"; one day reads as that day alone. When both days
+ * are in the same other year, only the end says it: "8 Oca Cum → 10 Oca 2027 Paz".
+ */
 export function formatDayRangeLabel(
   start: string | null | undefined,
   end: string | null | undefined,
@@ -73,7 +76,8 @@ export function formatDayRangeLabel(
 ): string {
   if (!start) return '';
   if (!end || end === start) return formatDayLabel(start, language);
-  return `${formatDayLabel(start, language)} → ${formatDayLabel(end, language)}`;
+  const hideYear = start.slice(0, 4) === end.slice(0, 4);
+  return `${formatDayLabel(start, language, { hideYear })} → ${formatDayLabel(end, language)}`;
 }
 
 /**

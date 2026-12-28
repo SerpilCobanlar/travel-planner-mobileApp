@@ -272,7 +272,7 @@ export default function DiscoverScreen() {
   return (
     <Screen safeArea padded={false}>
       <View ref={containerRef} style={styles.body} onLayout={onContainerLayout}>
-        <Mapbox.MapView style={StyleSheet.absoluteFill} onPress={closeCard}>
+        <Mapbox.MapView scaleBarEnabled={false} style={StyleSheet.absoluteFill} onPress={closeCard}>
           <Mapbox.Camera ref={cameraRef} {...cameraSettings} />
           {showUserLocation && <Mapbox.UserLocation visible />}
 

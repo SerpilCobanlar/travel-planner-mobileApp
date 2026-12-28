@@ -224,6 +224,7 @@ export default function DayDetailScreen() {
         <DayModeControls
           day={day}
           canEdit={canEdit}
+          hasPlans={items.length > 0}
           locatedCount={routePlan.points.length}
           routeNote={routeNote}
           onChange={changeDay}
@@ -240,7 +241,7 @@ export default function DayDetailScreen() {
         )}
 
         <View style={[styles.plansHeader, { borderBottomColor: theme.border }]}>
-          <ThemedText type="subtitle">{mode === 'free' ? t('day.savedPlans') : t('item.plans')}</ThemedText>
+          <ThemedText type="subtitle">{mode === 'free' && items.length > 0 ? t('day.savedPlans') : t('item.plans')}</ThemedText>
           {canEdit && mode === 'planned' && items.length > 1 && (
             <ThemedText style={styles.reorderHint} type="small" themeColor="textSecondary">
               {t('item.reorderHint')}
@@ -315,7 +316,7 @@ export default function DayDetailScreen() {
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
         outline={
-          shareOpen && trip ? shareOutline(trip, days, itemsQuery.data ?? [], t, { dayId: day.id, schedule }) : null
+          shareOpen && trip ? shareOutline(trip, days, itemsQuery.data ?? [], t, language, { dayId: day.id, schedule }) : null
         }
         hint={t('share.dayHint')}
       />

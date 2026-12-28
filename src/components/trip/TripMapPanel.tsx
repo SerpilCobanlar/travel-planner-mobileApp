@@ -241,7 +241,7 @@ export function TripMapPanel({ tripId, items, days, canEdit }: TripMapPanelProps
 
   return (
     <View style={styles.container}>
-      <Mapbox.MapView style={StyleSheet.absoluteFill} onPress={() => setSelectedId(null)}>
+      <Mapbox.MapView scaleBarEnabled={false} style={StyleSheet.absoluteFill} onPress={() => setSelectedId(null)}>
         <Mapbox.Camera ref={cameraRef} {...camera} />
         <Mapbox.ShapeSource
           ref={sourceRef}

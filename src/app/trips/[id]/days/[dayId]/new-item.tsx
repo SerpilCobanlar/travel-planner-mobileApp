@@ -25,26 +25,21 @@ export default function AddTripItemScreen() {
   const [files, setFiles] = useState<LocalFile[]>([]);
 
   const handleCreate = async (values: TripItemFormOutput) => {
-    // Make sure the day belongs to this trip (RLS also enforces membership).
-    const { data: day, error: dayError } = await supabase
-      .from('trip_days')
-      .select('id, day_date')
-      .eq('id', dayId)
-      .eq('trip_id', id)
-      .single();
+    const [{ data: day, error: dayError }, { data: last, error: lastError }] = await Promise.all([
+      // Make sure the day belongs to this trip (RLS also enforces membership).
+      supabase.from('trip_days').select('id, day_date').eq('id', dayId).eq('trip_id', id).single(),
+      // New plans go to the end of the day
+      supabase
+        .from('trip_items')
+        .select('sort_order')
+        .eq('trip_day_id', dayId)
+        .order('sort_order', { ascending: false })
+        .limit(1),
+    ]);
 
     if (dayError || !day) {
       throw new Error(t('common.invalidTripDay'));
     }
-
-
-    // New plans go to the end of the day
-    const { data: last, error: lastError } = await supabase
-      .from('trip_items')
-      .select('sort_order')
-      .eq('trip_day_id', dayId)
-      .order('sort_order', { ascending: false })
-      .limit(1);
 
     if (lastError) {
       console.error('CREATE_TRIP_ITEM_ERROR', lastError);
