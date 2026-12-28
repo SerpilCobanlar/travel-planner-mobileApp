@@ -115,6 +115,7 @@ function RootLayoutNav() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="profile" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="feedback" />
           <Stack.Screen name="weather" />
           <Stack.Screen name="trips/new" />
           <Stack.Screen name="trips/[id]" />

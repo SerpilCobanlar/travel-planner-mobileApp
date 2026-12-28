@@ -22,11 +22,14 @@ export const navigationIntegration = Sentry.reactNavigationIntegration({
   enableTimeToInitialDisplay: !isRunningInExpoGo(),
 });
 
+/** False without a DSN: nothing is sent, feedback included. */
+export const sentryEnabled = !!dsn;
+
 const EMAIL = /[^\s@"'<>()]+@[^\s@"'<>()]+\.[a-z]{2,}/gi;
 
-function maskEmails(text: string): string;
-function maskEmails(text: string | undefined): string | undefined;
-function maskEmails(text: string | undefined) {
+export function maskEmails(text: string): string;
+export function maskEmails(text: string | undefined): string | undefined;
+export function maskEmails(text: string | undefined) {
   return text?.replace(EMAIL, '[email]');
 }
 
@@ -35,7 +38,16 @@ function stripQuery(url: string): string {
   return cut === -1 ? url : url.slice(0, cut);
 }
 
+const RECENT_ERROR_MS = 30 * 60 * 1000;
+let lastError: { id: string; at: number } | null = null;
+
+/** The last error sent in this session, if recent; bug reports link to it (#87). */
+export function recentErrorId(): string | undefined {
+  return lastError && Date.now() - lastError.at < RECENT_ERROR_MS ? lastError.id : undefined;
+}
+
 function scrubEvent(event: ErrorEvent): ErrorEvent {
+  if (event.event_id) lastError = { id: event.event_id, at: Date.now() };
   event.message = maskEmails(event.message);
   event.exception?.values?.forEach((value) => {
     value.value = maskEmails(value.value);

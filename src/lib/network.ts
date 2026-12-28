@@ -49,7 +49,7 @@ async function probe() {
     });
     goOnline();
   } catch {
-    // Still offline.
+    goOffline();
   } finally {
     clearTimeout(timeout);
   }
@@ -76,6 +76,12 @@ export function reportRequestError(error: unknown) {
 AppState.addEventListener('change', (state) => {
   if (state === 'active' && !onlineManager.isOnline()) void probe();
 });
+
+/** Asks the server now, for actions whose own request can't tell (e.g. #87). */
+export async function checkIsOnline(): Promise<boolean> {
+  await probe();
+  return onlineManager.isOnline();
+}
 
 export function useIsOnline(): boolean {
   return useSyncExternalStore(onlineManager.subscribe.bind(onlineManager), () => onlineManager.isOnline());
