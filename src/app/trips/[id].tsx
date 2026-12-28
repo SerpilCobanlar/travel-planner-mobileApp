@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, FlatList, ActivityIndicator, Pressable } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/IconSymbol';
@@ -132,9 +133,7 @@ export default function TripDetailScreen() {
             <ActivityIndicator size="large" color={theme.primary} />
           ) : (
             // Not kept on the phone (#83): it would wait for the network forever.
-            <ThemedText themeColor="textSecondary" style={styles.errorText}>
-              {t('offline.tripNotSaved')}
-            </ThemedText>
+            <EmptyState icon="cloud.offline" title={t('states.offlineTitle')} text={t('offline.tripNotSaved')} />
           )}
         </View>
       </Screen>
@@ -146,9 +145,14 @@ export default function TripDetailScreen() {
       <Screen safeArea="bottom">
         <Stack.Screen options={{ title: t('trip.details') }} />
         <View style={styles.center}>
-          <ThemedText style={styles.errorText} themeColor="error">
-            {error || t('trip.notFound')}
-          </ThemedText>
+          {error ? (
+            <ErrorState
+              title={error}
+              onRetry={() => Promise.all([tripQuery.refetch(), daysQuery.refetch(), itemsQuery.refetch()])}
+            />
+          ) : (
+            <EmptyState icon="map" title={t('trip.notFound')} />
+          )}
         </View>
       </Screen>
     );
@@ -317,10 +321,6 @@ const styles = StyleSheet.create({
   description: {
     marginBottom: 16,
     lineHeight: 22,
-  },
-  errorText: {
-    fontSize: 16,
-    textAlign: 'center',
   },
   headerActions: {
     flexDirection: 'row',

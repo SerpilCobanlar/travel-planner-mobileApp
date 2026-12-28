@@ -15,6 +15,7 @@ import { tripTimingLabel } from '@/components/trip/TripTimingBadge';
 import { Button } from '@/components/ui/Button';
 import { showDialog } from '@/components/ui/Dialog';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { categoryForType, iconForType } from '@/constants/categories';
 import { Radii } from '@/constants/theme';
@@ -127,9 +128,12 @@ export default function TodayScreen() {
         <Stack.Screen options={{ title: t('today.title') }} />
         <View style={styles.center}>
           {loading ? (
-            <ActivityIndicator size="large" color={theme.primary} />
+            <LoadingState />
           ) : (
-            <ThemedText themeColor="error">{t('trip.fetchError')}</ThemedText>
+            <ErrorState
+              title={t('trip.fetchError')}
+              onRetry={() => Promise.all([tripQuery.refetch(), daysQuery.refetch(), itemsQuery.refetch()])}
+            />
           )}
         </View>
       </Screen>
@@ -256,7 +260,17 @@ export default function TodayScreen() {
               {t('today.todaysPlan').toLocaleUpperCase(language)}
             </ThemedText>
             {items.length === 0 ? (
-              <ThemedText themeColor="textSecondary">{t('today.noPlans')}</ThemedText>
+              <EmptyState
+                compact
+                icon="calendar"
+                title={t('today.emptyTitle')}
+                text={t('today.emptyText')}
+                action={
+                  canEdit
+                    ? { title: t('item.addPlan'), onPress: () => router.push(`/trips/${id}/days/${day.id}/new-item`) }
+                    : undefined
+                }
+              />
             ) : (
               (mode === 'list' ? byDistance(items, location) : items).map((item) => (
                 <PlanRow

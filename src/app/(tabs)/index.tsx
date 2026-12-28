@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   LayoutAnimation,
   Pressable,
   RefreshControl,
@@ -14,6 +13,7 @@ import { showDialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/context/AuthContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import TripCard from '@/components/TripCard';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
@@ -59,7 +59,7 @@ export default function HomeScreen() {
   const tripsQuery = useTrips('mine', user?.id);
   const loading = tripsQuery.isPending;
   // With trips on screen (e.g. the copy kept offline, #83), a failed refresh shows no error.
-  const error = tripsQuery.error && !tripsQuery.data ? tripsQuery.error.message : null;
+  const error = !!tripsQuery.error && !tripsQuery.data;
   useRefreshOnFocus(tripsQuery.refetch);
 
   // Trip invitations waiting for my answer (#58), shown above the trips.
@@ -263,14 +263,6 @@ export default function HomeScreen() {
           ))}
         </View>
       )}
-
-      {error && (
-        <View style={[styles.errorContainer, { backgroundColor: theme.error + '20' }]}>
-          <ThemedText style={styles.errorText} themeColor="error">
-            {t('auth.error')}: {error}
-          </ThemedText>
-        </View>
-      )}
     </View>
   );
 
@@ -310,13 +302,16 @@ export default function HomeScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={styles.loader} size="large" color={theme.primary} />
-          ) : error ? null : (
-            <View style={styles.empty}>
-              <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-                {t('home.empty')}
-              </ThemedText>
-            </View>
+            <LoadingState />
+          ) : error ? (
+            <ErrorState onRetry={tripsQuery.refetch} />
+          ) : (
+            <EmptyState
+              icon="map"
+              title={t('home.emptyTitle')}
+              text={t('home.emptyText')}
+              action={{ title: t('home.emptyAction'), onPress: () => router.push('/trips/new') }}
+            />
           )
         }
         contentContainerStyle={styles.listContent}
@@ -399,25 +394,5 @@ const styles = StyleSheet.create({
   },
   sectionGap: {
     height: 8,
-  },
-  loader: {
-    marginTop: 40,
-  },
-  empty: {
-    paddingHorizontal: 20,
-    paddingVertical: 32,
-  },
-  emptyText: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  errorContainer: {
-    padding: 12,
-    borderRadius: Radii.control,
-    marginBottom: 16,
-  },
-  errorText: {
-    fontSize: 14,
   },
 });
