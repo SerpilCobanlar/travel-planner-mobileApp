@@ -11,6 +11,7 @@ import { DayPickerModal } from '@/components/DayPickerModal';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/Button';
 import { showDialog } from '@/components/ui/Dialog';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
 import { CATEGORIES, CATEGORY_ORDER, categoryForType, type CategoryKey } from '@/constants/categories';
 import { useTheme } from '@/hooks/use-theme';
@@ -119,20 +120,13 @@ export function IdeasPanel({ tripId, ideas, days, canEdit, userId }: IdeasPanelP
     </View>
   );
 
+  // "Add an idea" is always there, in the bar below.
   const empty = (
-    <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: theme.primarySoft }]}>
-        <IconSymbol name="lightbulb" size={32} color={theme.primary} filled />
-      </View>
-      <ThemedText type="subtitle" style={styles.emptyTitle}>
-        {ideas.length === 0 ? t('ideas.emptyTitle') : t('ideas.noMatch')}
-      </ThemedText>
-      {ideas.length === 0 ? (
-        <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-          {t('ideas.emptyText')}
-        </ThemedText>
-      ) : null}
-    </View>
+    <EmptyState
+      icon="lightbulb"
+      title={ideas.length === 0 ? t('ideas.emptyTitle') : t('ideas.noMatch')}
+      text={ideas.length === 0 ? t('ideas.emptyText') : undefined}
+    />
   );
 
   return (
@@ -206,26 +200,6 @@ const styles = StyleSheet.create({
   },
   mineToggle: {
     alignSelf: 'flex-start',
-  },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  emptyText: {
-    textAlign: 'center',
   },
   addBar: {
     position: 'absolute',

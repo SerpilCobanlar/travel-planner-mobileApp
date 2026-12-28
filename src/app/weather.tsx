@@ -17,6 +17,7 @@ import { SearchField } from '@/components/ui/SearchField';
 import { Radii } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/hooks/use-theme';
+import { ErrorState, LoadingState } from '@/components/ui/EmptyState';
 import { formatDayLabel, toDayString, tripTiming } from '@/lib/date';
 import { useTrips } from '@/lib/queries/trips';
 import { getUserLocation, hasLocationPermission } from '@/lib/userLocation';
@@ -230,15 +231,13 @@ export default function WeatherScreen() {
           ) : null}
 
           {locating || (selected && forecastQuery.isPending) ? (
-            <ActivityIndicator size="large" color={theme.primary} style={styles.loader} />
+            <LoadingState />
           ) : !selected ? (
             <ThemedText themeColor="textSecondary" style={styles.empty}>
               {t('weatherScreen.empty')}
             </ThemedText>
           ) : forecastQuery.isError || !forecast ? (
-            <ThemedText themeColor="textSecondary" style={styles.empty}>
-              {t('weatherScreen.error')}
-            </ThemedText>
+            <ErrorState onRetry={forecastQuery.refetch} />
           ) : (
             <>
               {(() => {
@@ -383,9 +382,6 @@ const styles = StyleSheet.create({
   },
   locationError: {
     marginBottom: 8,
-  },
-  loader: {
-    marginTop: 40,
   },
   empty: {
     marginTop: 32,

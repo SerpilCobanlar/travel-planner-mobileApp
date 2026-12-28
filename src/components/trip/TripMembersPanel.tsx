@@ -4,6 +4,7 @@ import { showDialog } from '@/components/ui/Dialog';
 import { useRouter } from 'expo-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
+import { ErrorState, LoadingState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { ThemedText } from '@/components/themed-text';
 import { useTranslation } from '@/localization';
@@ -203,7 +204,7 @@ export function TripMembersPanel({ tripId: id }: { tripId: string }) {
   if (membersQuery.isPending) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <LoadingState />
       </View>
     );
   }
@@ -211,7 +212,7 @@ export function TripMembersPanel({ tripId: id }: { tripId: string }) {
   if (membersQuery.isError) {
     return (
       <View style={styles.center}>
-        <ThemedText themeColor="error">{t('members.fetchError')}</ThemedText>
+        <ErrorState title={t('members.fetchError')} onRetry={membersQuery.refetch} />
       </View>
     );
   }

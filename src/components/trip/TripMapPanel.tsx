@@ -11,9 +11,11 @@
  */
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import type { ShapeSource } from '@rnmapbox/maps';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
 import { ThemedText } from '@/components/themed-text';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { DayPickerModal } from '@/components/DayPickerModal';
 import { showDialog } from '@/components/ui/Dialog';
 import { CategoryIconView, IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
@@ -62,6 +64,7 @@ function cameraFor(points: [number, number][]) {
 }
 
 export function TripMapPanel({ tripId, items, days, canEdit }: TripMapPanelProps) {
+  const router = useRouter();
   const theme = useTheme();
   const { t } = useTranslation();
   const [dayFilter, setDayFilter] = useState<DayFilter>('all');
@@ -342,9 +345,17 @@ export function TripMapPanel({ tripId, items, days, canEdit }: TripMapPanelProps
 
       {located.length === 0 ? (
         <View style={[styles.emptyNote, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-            {t('tripMap.empty')}
-          </ThemedText>
+          <EmptyState
+            compact
+            icon="map"
+            title={t('tripMap.emptyTitle')}
+            text={t('tripMap.emptyText')}
+            action={
+              canEdit
+                ? { title: t('ideas.add'), onPress: () => router.push(`/trips/${tripId}/ideas/new`) }
+                : undefined
+            }
+          />
         </View>
       ) : null}
 
@@ -393,13 +404,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 24,
     right: 24,
-    top: '40%',
-    padding: 16,
+    top: '30%',
+    paddingVertical: 8,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  emptyText: {
-    textAlign: 'center',
   },
   cardWrap: {
     position: 'absolute',

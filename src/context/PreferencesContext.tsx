@@ -1,9 +1,11 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type LanguagePreference = 'tr' | 'en';
+
+const ONBOARDING_KEY = 'onboarding_seen';
 
 interface PreferencesContextType {
   theme: ThemePreference;
@@ -11,6 +13,9 @@ interface PreferencesContextType {
   language: LanguagePreference;
   setLanguage: (lang: LanguagePreference) => Promise<void>;
   activeTheme: 'light' | 'dark'; // The actual resolved theme
+  /** The first-launch tour (#89) was finished, skipped, or not needed. */
+  onboardingSeen: boolean;
+  finishOnboarding: () => void;
   isReady: boolean;
 }
 
@@ -20,6 +25,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const systemColorScheme = useColorScheme();
   const [theme, setThemeState] = useState<ThemePreference>('system');
   const [language, setLanguageState] = useState<LanguagePreference>('tr');
+  const [onboardingSeen, setOnboardingSeen] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -34,6 +40,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         if (storedLang === 'tr' || storedLang === 'en') {
           setLanguageState(storedLang as LanguagePreference);
         }
+
+        setOnboardingSeen((await AsyncStorage.getItem(ONBOARDING_KEY)) === '1');
       } catch (error) {
         console.error('Failed to load preferences', error);
       } finally {
@@ -62,10 +70,16 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     }
   };
 
+  // Stable: the root layout calls it from an effect.
+  const finishOnboarding = useCallback(() => {
+    setOnboardingSeen(true);
+    AsyncStorage.setItem(ONBOARDING_KEY, '1').catch((error) => console.error('Failed to save onboarding', error));
+  }, []);
+
   const activeTheme: 'light' | 'dark' = theme === 'system' ? (systemColorScheme === 'dark' ? 'dark' : 'light') : theme;
 
   return (
-    <PreferencesContext.Provider value={{ theme, setTheme, language, setLanguage, activeTheme, isReady }}>
+    <PreferencesContext.Provider value={{ theme, setTheme, language, setLanguage, activeTheme, onboardingSeen, finishOnboarding, isReady }}>
       {children}
     </PreferencesContext.Provider>
   );
