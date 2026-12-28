@@ -28,7 +28,6 @@ import { supabase } from '@/lib/supabaseClient';
 import { useTranslation } from '@/localization';
 
 const SITE_URL = 'https://serpilcobanlar.github.io/travel-planner-mobileApp/';
-const SUPPORT_EMAIL = 'hellotripath@gmail.com';
 const DURATION = 220;
 
 let opener: (() => void) | null = null;
@@ -211,9 +210,7 @@ export function SideMenuHost() {
                   badge: invitationCount,
                 })}
               {item('gearshape', t('menu.settings'), () => go('/settings'), { caption: t('menu.settingsCaption') })}
-              {item('questionmark.circle', t('menu.help'), () =>
-                close(() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Tripath')}`))
-              )}
+              {item('questionmark.circle', t('menu.help'), () => go('/feedback'))}
               {item('shield', t('menu.privacy'), () => close(() => void Linking.openURL(`${SITE_URL}privacy.html`)))}
             </View>
 
