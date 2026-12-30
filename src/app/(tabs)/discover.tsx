@@ -1,11 +1,12 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog } from '@/components/ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import type { Camera as CameraRef, ShapeSource } from '@rnmapbox/maps';
 import Mapbox, { initializeMapbox } from '@/lib/mapbox';
 import { TabHeader, TAB_HEADER_HEIGHT } from '@/components/TabHeader';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import TripCard from '@/components/TripCard';
@@ -252,21 +253,36 @@ export default function DiscoverScreen() {
 
     let content: React.ReactNode;
     if (discoverQuery.isPending) {
-      content = <ActivityIndicator size="large" color={theme.primary} />;
+      content = <LoadingState compact />;
     } else if (discoverQuery.isError) {
+      content = <ErrorState compact onRetry={discoverQuery.refetch} />;
+    } else if (allTrips.length > 0) {
       content = (
-        <ThemedText style={styles.stateText} themeColor="error">
-          {t('trip.fetchError')}
-        </ThemedText>
+        <EmptyState
+          compact
+          icon="magnifyingglass"
+          title={t('discover.noResultsTitle')}
+          text={t('discover.noResultsText')}
+          action={{ title: t('discover.noResultsAction'), onPress: () => setSearch('') }}
+        />
       );
     } else {
       content = (
-        <ThemedText style={styles.stateText} themeColor="textSecondary">
-          {allTrips.length > 0 ? t('discover.noSearchResults') : t('common.emptyTrips')}
-        </ThemedText>
+        <EmptyState
+          compact
+          icon="globe"
+          title={t('discover.emptyTitle')}
+          text={t('discover.emptyText')}
+          action={{ title: t('discover.emptyAction'), onPress: () => router.push('/trips/new') }}
+        />
       );
     }
-    return <View style={styles.center}>{content}</View>;
+    // Scrolls, so the button stays reachable in a low sheet.
+    return (
+      <ScrollView contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
+        {content}
+      </ScrollView>
+    );
   };
 
   return (
@@ -427,14 +443,8 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   center: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  stateText: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
   },
 });

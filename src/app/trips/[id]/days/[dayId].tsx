@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, FlatList, Pressable } from 'react-native';
+import { View, StyleSheet, FlatList, Pressable } from 'react-native';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { showDialog } from '@/components/ui/Dialog';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,6 +7,7 @@ import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimate
 import { scheduleOnRN } from 'react-native-worklets';
 import ReorderableList, { ReorderableListReorderEvent, reorderItems } from 'react-native-reorderable-list';
 import { Toast, useToast } from '@/components/ui/Toast';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/Button';
@@ -107,6 +108,7 @@ export default function DayDetailScreen() {
   // Already in plan order (timed by time, untimed after their anchor; see planOrder.ts)
   // Stays aren't in the day's flow; they show as check-in / tonight / check-out lines (#76).
   const items = (itemsQuery.data ?? []).filter((i) => i.trip_day_id === dayId && !isStay(i));
+  const hasIdeas = (itemsQuery.data ?? []).some((i) => i.trip_day_id === null);
   const dayStays = staysByDay(itemsQuery.data ?? [], days).get(dayId);
   // Offline (#83) the screens show the copy on the phone and can't change anything.
   const online = useIsOnline();
@@ -255,18 +257,22 @@ export default function DayDetailScreen() {
   const renderEmptyComponent = () => {
     if (loading) return null;
     return (
-      <View style={styles.emptyContainer}>
-        <ThemedText style={styles.emptyText} themeColor="textSecondary">
-          {t('item.emptyDay')}
-        </ThemedText>
-        {canEdit && (
-          <Button
-            title={t('item.addPlan')}
-            onPress={() => router.push(`/trips/${id}/days/${dayId}/new-item`)}
-            style={styles.emptyAddButton}
-          />
-        )}
-      </View>
+      <EmptyState
+        compact
+        icon="calendar"
+        title={t('item.emptyDayTitle')}
+        text={canEdit ? t('item.emptyDayText') : t('item.emptyDayViewer')}
+        action={
+          canEdit
+            ? { title: t('item.addPlan'), onPress: () => router.push(`/trips/${id}/days/${dayId}/new-item`) }
+            : undefined
+        }
+        secondaryAction={
+          canEdit && hasIdeas
+            ? { title: t('item.pickFromIdeas'), onPress: () => router.dismissTo(`/trips/${id}?tab=ideas`) }
+            : undefined
+        }
+      />
     );
   };
 
@@ -275,7 +281,7 @@ export default function DayDetailScreen() {
       <Screen safeArea="bottom">
         <Stack.Screen options={{ title: t('item.dayDetail') }} />
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.primary} />
+          <LoadingState />
         </View>
       </Screen>
     );
@@ -286,9 +292,14 @@ export default function DayDetailScreen() {
       <Screen safeArea="bottom">
         <Stack.Screen options={{ title: t('item.dayDetail') }} />
         <View style={styles.center}>
-          <ThemedText style={styles.errorText} themeColor="error">
-            {error || t('trip.notFound')}
-          </ThemedText>
+          {error ? (
+            <ErrorState
+              title={error}
+              onRetry={() => Promise.all([tripQuery.refetch(), daysQuery.refetch(), itemsQuery.refetch()])}
+            />
+          ) : (
+            <EmptyState icon="calendar" title={t('trip.notFound')} />
+          )}
         </View>
       </Screen>
     );
@@ -429,23 +440,6 @@ const styles = StyleSheet.create({
   },
   reorderHint: {
     marginTop: 2,
-  },
-  emptyContainer: {
-    padding: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyText: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  emptyAddButton: {
-    minWidth: 150,
-  },
-  errorText: {
-    fontSize: 16,
-    textAlign: 'center',
   },
   fabContainer: {
     position: 'absolute',

@@ -39,7 +39,7 @@ SplashScreen.preventAutoHideAsync();
 listenForRecoveryLinks();
 
 function RootLayoutNav() {
-  const { activeTheme, isReady, language } = usePreferences();
+  const { activeTheme, isReady, language, onboardingSeen, finishOnboarding } = usePreferences();
   const { session, isLoading } = useAuth();
   const theme = useTheme();
   const { t } = useTranslation();
@@ -70,6 +70,11 @@ function RootLayoutNav() {
     }
     setSentryUser(userId);
   }, [userId, isLoading]);
+
+  // Someone already signed in knows the app; no tour after signing out (#89).
+  useEffect(() => {
+    if (isReady && userId && !onboardingSeen) finishOnboarding();
+  }, [isReady, userId, onboardingSeen, finishOnboarding]);
 
   // Upcoming trips are loaded ahead for offline reading (#83).
   useOfflinePrefetch(userId);
@@ -110,6 +115,7 @@ function RootLayoutNav() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="profile" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="feedback" />
           <Stack.Screen name="weather" />
           <Stack.Screen name="trips/new" />
           <Stack.Screen name="trips/[id]" />
