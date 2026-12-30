@@ -14,6 +14,7 @@ import {
 } from '@/lib/mapboxSearch';
 import { useTrip, useTripItems } from '@/lib/queries/trips';
 import { orderDayItems } from '@/lib/planOrder';
+import { routeEnds } from '@/lib/transportRoute';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { SearchField } from '@/components/ui/SearchField';
@@ -105,6 +106,9 @@ export default function LocationPickerScreen() {
     if (given?.length === 2 && given.every(Number.isFinite)) return { center: given as [number, number], zoom: 12 };
     const dayPlans = params.dayId ? orderDayItems((itemsQuery.data ?? []).filter((i) => i.trip_day_id === params.dayId)) : [];
     const last = dayPlans.filter((i) => i.latitude !== null && i.longitude !== null).pop();
+    // A trip's own point is its departure; the next plan is near its arrival (#136).
+    const arrival = last ? routeEnds(last)?.[1] : null;
+    if (arrival) return { center: [arrival.longitude!, arrival.latitude!] as [number, number], zoom: 14 };
     if (last) return { center: [last.longitude!, last.latitude!] as [number, number], zoom: 14 };
     const trip = tripQuery.data;
     if (trip?.destination_lat != null && trip.destination_lng != null) {

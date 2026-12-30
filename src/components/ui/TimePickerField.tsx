@@ -12,10 +12,12 @@ interface TimePickerFieldProps {
   value: string | null; // HH:mm
   onChange: (timeStr: string | null) => void;
   allowClear?: boolean;
+  /** Where the wheels start when there is no value yet. */
+  fallback?: string;
 }
 
 /** A time field that opens the app's own time sheet (no system clock dialog). */
-export function TimePickerField({ label, value, onChange, allowClear = true }: TimePickerFieldProps) {
+export function TimePickerField({ label, value, onChange, allowClear = true, fallback }: TimePickerFieldProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -58,6 +60,7 @@ export function TimePickerField({ label, value, onChange, allowClear = true }: T
         visible={open}
         title={label}
         value={value}
+        fallback={fallback}
         onConfirm={(time) => {
           setOpen(false);
           onChange(time);

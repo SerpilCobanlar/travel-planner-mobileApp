@@ -19,7 +19,18 @@ const PAD = ITEM_HEIGHT * Math.floor(VISIBLE_ROWS / 2);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 60 }, (_, i) => i);
+// Five-minute steps like the duration picker (#136); a saved odd minute is kept in the list.
+const MINUTE_STEPS = Array.from({ length: 12 }, (_, i) => i * 5);
+const minutesWith = (minute: number) =>
+  MINUTE_STEPS.includes(minute) ? MINUTE_STEPS : [...MINUTE_STEPS, minute].sort((a, b) => a - b);
+
+/** One hour after "HH:mm", at most 23:55: where an end time picker opens. */
+export function hourAfter(time: string | null | undefined): string | undefined {
+  if (!time || !/^\d{2}:\d{2}$/.test(time)) return undefined;
+  const [h, m] = time.split(':').map(Number);
+  const total = Math.min(h * 60 + m + 60, 23 * 60 + 55);
+  return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+}
 
 /** One scrolling column that snaps to a row; the middle row is the value. */
 export function Wheel({
@@ -136,7 +147,7 @@ export function TimeSheet({
         <Wheel values={HOURS} value={draft[0]} onChange={(h) => setDraft(([, m]) => [h, m])} label={t('common.hour')} />
         <ThemedText style={wheelStyles.colon}>:</ThemedText>
         <Wheel
-          values={MINUTES}
+          values={minutesWith(parse(value ?? fallback)[1])}
           value={draft[1]}
           onChange={(m) => setDraft(([h]) => [h, m])}
           label={t('common.minute')}

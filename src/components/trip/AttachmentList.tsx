@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { showDialog } from '@/components/ui/Dialog';
+import { SheetOption, sheetOptionStyles } from '@/components/ui/SheetOption';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { Radii } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,8 +24,6 @@ import { useDeleteAttachment, useSignedUrl, useUploadItemAttachment } from '@/li
 import { localAttachmentUri } from '@/lib/offlineFiles';
 import { useTranslation, type TranslationKey } from '@/localization';
 
-type T = (key: TranslationKey) => string;
-
 const ERROR_KEYS: Record<AttachmentError['reason'], TranslationKey> = {
   too_large: 'attachments.tooLarge',
   unsupported: 'attachments.unsupported',
@@ -36,9 +36,22 @@ export function attachmentErrorKey(err: unknown): TranslationKey {
   return err instanceof AttachmentError ? ERROR_KEYS[err.reason] : 'attachments.uploadFailed';
 }
 
-/** Asks where the file comes from (files, gallery, camera), then picks it. */
-function chooseFile(t: T, onPicked: (file: LocalFile) => unknown) {
+/**
+ * Asks where the file comes from (files, gallery, camera), then picks it.
+ * A bottom sheet like the profile photo's (#136), not a dialog.
+ */
+function FileSourceSheet({
+  visible,
+  onClose,
+  onPicked,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPicked: (file: LocalFile) => unknown;
+}) {
+  const { t } = useTranslation();
   const pick = (picker: () => Promise<LocalFile | null>) => async () => {
+    onClose();
     try {
       const file = await picker();
       if (file) await onPicked(file);
@@ -46,12 +59,15 @@ function chooseFile(t: T, onPicked: (file: LocalFile) => unknown) {
       showDialog(t('auth.error'), t(attachmentErrorKey(err)));
     }
   };
-  showDialog(t('attachments.addTitle'), undefined, [
-    { text: t('attachments.fromFiles'), onPress: pick(pickDocument) },
-    { text: t('attachments.fromGallery'), onPress: pick(() => pickPhoto('library')) },
-    { text: t('attachments.fromCamera'), onPress: pick(() => pickPhoto('camera')) },
-    { text: t('trip.cancel'), style: 'cancel' },
-  ]);
+  return (
+    <BottomSheet visible={visible} title={t('attachments.addTitle')} onClose={onClose}>
+      <View style={sheetOptionStyles.list}>
+        <SheetOption icon="doc.text" label={t('attachments.fromFiles')} onPress={pick(pickDocument)} />
+        <SheetOption icon="photo" label={t('attachments.fromGallery')} onPress={pick(() => pickPhoto('library'))} />
+        <SheetOption icon="camera" label={t('attachments.fromCamera')} onPress={pick(() => pickPhoto('camera'))} />
+      </View>
+    </BottomSheet>
+  );
 }
 
 /** Full-screen photo with a close button (#75). */
@@ -132,7 +148,8 @@ export function AttachmentList({
     }
   };
 
-  const chooseSource = () => chooseFile(t, (file) => upload.mutateAsync(file));
+  const [choosing, setChoosing] = useState(false);
+  const chooseSource = () => setChoosing(true);
 
   const confirmDelete = (attachment: Attachment) =>
     showDialog(t('attachments.deleteTitle'), t('attachments.deleteMessage').replace('{name}', attachment.file_name), [
@@ -231,6 +248,7 @@ export function AttachmentList({
       )}
 
       <ImageViewer attachment={viewing} onClose={() => setViewing(null)} />
+      <FileSourceSheet visible={choosing} onClose={() => setChoosing(false)} onPicked={(file) => upload.mutateAsync(file)} />
     </View>
   );
 }
@@ -248,6 +266,8 @@ export function PendingAttachmentList({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+
+  const [choosing, setChoosing] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -285,7 +305,7 @@ export function PendingAttachmentList({
       </View>
 
       <Pressable
-        onPress={() => chooseFile(t, (file) => onChange([...files, file]))}
+        onPress={() => setChoosing(true)}
         accessibilityRole="button"
         style={({ pressed }) => [styles.addButton, { borderColor: theme.primary }, pressed && styles.pressed]}
       >
@@ -294,6 +314,7 @@ export function PendingAttachmentList({
           {t('attachments.add')}
         </ThemedText>
       </Pressable>
+      <FileSourceSheet visible={choosing} onClose={() => setChoosing(false)} onPicked={(file) => onChange([...files, file])} />
     </View>
   );
 }

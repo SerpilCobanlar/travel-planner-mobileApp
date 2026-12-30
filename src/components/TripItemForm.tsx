@@ -11,6 +11,8 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
+import { differs, useConfirmLeave } from '@/hooks/use-confirm-leave';
+import { hourAfter } from '@/components/ui/TimeSheet';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CategoryIconView, IconSymbol } from '@/components/ui/IconSymbol';
@@ -28,6 +30,7 @@ import {
   type CategoryKey,
   type FieldDef,
   type ItemType,
+  fieldsForType,
 } from '@/constants/categories';
 import { ThemedText } from '@/components/themed-text';
 import { TextInput } from '@/components/ui/TextInput';
@@ -135,6 +138,8 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
   const [subtypePicked, setSubtypePicked] = useState(isEdit);
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
+  // Whether the user wrote the title (or it was saved before), not us.
+  const [titleTyped, setTitleTyped] = useState(() => !!defaultValues.title.trim());
   // The title we filled in from a picked place; another place replaces it (#116).
   const placeTitle = useRef<string | null>(null);
   // Once the user picks duration/fixed time themselves, subtypes stop changing it.
@@ -153,6 +158,9 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     resolver: zodResolver(tripItemFormSchema),
     defaultValues,
   });
+
+  // Ask before throwing away what was typed (#136).
+  const allValues = useWatch({ control });
 
   const [
     type,
@@ -401,6 +409,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     }
   };
   const busy = isSubmitting || preparing;
+  useConfirmLeave(differs(allValues, defaultValues) || breakMinutes !== (defaultValues.travel?.breakMinutes ?? 0), busy);
 
   const addBreak = (minutes: number) => {
     if (travel) setBreakMinutes((b) => Math.min(b + minutes, MAX_DURATION_MINUTES - travel.minutes));
@@ -414,7 +423,8 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
     },
   ];
 
-  const shownFields = isTransport ? category.fields.filter((f) => !STOP_FIELDS.has(f.key)) : category.fields;
+  const typeFields = fieldsForType(type);
+  const shownFields = isTransport ? typeFields.filter((f) => !STOP_FIELDS.has(f.key)) : typeFields;
 
   const renderField = (field: FieldDef) => {
     const label = t(`item.fields.${field.key}` as TranslationKey);
@@ -552,7 +562,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
                     value={field.value}
                     onChangeText={field.onChange}
                     onBlur={field.onBlur}
-                    placeholder={t('item.customTypePlaceholder')}
+                    placeholder={t(`item.customTypePlaceholder.${category.key}` as TranslationKey)}
                     maxLength={CUSTOM_TYPE_MAX_LENGTH}
                   />
                 )}
@@ -599,10 +609,15 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
         render={({ field }) => (
           <TextInput
             value={field.value}
-            onChangeText={field.onChange}
+            onChangeText={(text) => {
+              setTitleTyped(true);
+              field.onChange(text);
+            }}
             onBlur={field.onBlur}
             placeholder={t('item.title')}
             maxLength={120}
+            // A title we filled in is selected on tap, so typing replaces it (#136).
+            selectTextOnFocus={!!field.value && !titleTyped}
           />
         )}
       />
@@ -719,6 +734,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
                     label={t(isTransport ? 'reservations.arrivalTime' : 'item.endTime')}
                     value={field.value}
                     onChange={field.onChange}
+                    fallback={hourAfter(allValues.startTime)}
                   />
                 )}
               />
@@ -798,7 +814,7 @@ export function TripItemForm({ defaultValues, submitLabel, onSubmit, extra, vari
       </View>
 
       {/* Reservation details, open while the plan is a reservation (#76) */}
-      {fieldsInline && category.fields.length > 0 && (
+      {fieldsInline && shownFields.length > 0 && (
         <View style={styles.section}>
           <ThemedText style={styles.label}>{t('item.reservationDetails')}</ThemedText>
           {shownFields.map(renderField)}

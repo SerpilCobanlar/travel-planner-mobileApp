@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/Button';
 import { CalendarSheet } from '@/components/ui/CalendarSheet';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useScreenScrollTo } from '@/components/ui/Screen';
+import { differs, useConfirmLeave } from '@/hooks/use-confirm-leave';
 import { ToggleRow } from '@/components/ui/ToggleRow';
+import { showDialog } from '@/components/ui/Dialog';
 import { FieldError } from '@/components/ui/FieldError';
 import { CoverPicker } from '@/components/trip/CoverPicker';
 import { DestinationField } from '@/components/trip/DestinationField';
@@ -49,6 +51,8 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
     resolver: zodResolver(tripFormSchema),
     defaultValues,
   });
+  // Ask before throwing away what was typed (#136).
+  useConfirmLeave(differs(useWatch({ control }), defaultValues), isSubmitting);
 
   const destination = useWatch({ control, name: 'destination' });
   const startDate = useWatch({ control, name: 'startDate' });
@@ -66,7 +70,11 @@ export function TripForm({ defaultValues, submitLabel, onSubmit, coverSeed }: Tr
     try {
       await onSubmit(values);
     } catch (err) {
-      setServerError(err instanceof Error && err.message ? err.message : t('auth.error'));
+      const message = err instanceof Error && err.message ? err.message : t('auth.error');
+      setServerError(message);
+      // The box is at the top of a long form and the button at the bottom:
+      // without the dialog nothing seems to happen.
+      showDialog(t('trip.saveFailedTitle'), message);
     }
   }, (formErrors) => {
     // The title is near the top, the button at the bottom: bring its error into view.

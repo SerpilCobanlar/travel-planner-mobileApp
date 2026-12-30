@@ -15,6 +15,7 @@ import { showDialog } from '@/components/ui/Dialog';
 import { FieldError } from '@/components/ui/FieldError';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
 import { PasswordRequirements } from '@/components/ui/PasswordRequirements';
+import { SheetOption } from '@/components/ui/SheetOption';
 import { TextInput } from '@/components/ui/TextInput';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/hooks/use-theme';
@@ -225,33 +226,6 @@ export function AccountSection() {
         errorText={errorText}
       />
     </>
-  );
-}
-
-function SheetOption({
-  icon,
-  label,
-  onPress,
-  destructive = false,
-}: {
-  icon: IconSymbolName;
-  label: string;
-  onPress: () => void;
-  destructive?: boolean;
-}) {
-  const theme = useTheme();
-  const color = destructive ? theme.error : theme.text;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.option, { borderColor: theme.border }, pressed && styles.pressed]}
-    >
-      <IconSymbol name={icon} size={22} color={destructive ? theme.error : theme.primary} />
-      <ThemedText type="smallBold" style={{ color }}>
-        {label}
-      </ThemedText>
-    </Pressable>
   );
 }
 
@@ -482,14 +456,6 @@ const styles = StyleSheet.create({
   },
   options: {
     gap: 10,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
   },
   pressed: {
     opacity: 0.7,

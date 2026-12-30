@@ -10,7 +10,17 @@ import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
-import { NoRowsAffectedError, useDeleteTrip, useInvalidateTrip, useMyTripRole, useTrip } from '@/lib/queries/trips';
+import {
+  NoRowsAffectedError,
+  useDeleteTrip,
+  useInvalidateTrip,
+  useMyTripRole,
+  useTrip,
+  useTripDays,
+  useTripItems,
+} from '@/lib/queries/trips';
+import { checkOutDate, isStay } from '@/lib/reservations';
+import { formatDayRangeLabel } from '@/lib/date';
 import { toTripColumns, tripToFormValues, TripFormOutput, TripFormValues } from '@/lib/validation/trip';
 import { reportCoverUsed } from '@/lib/tripCover';
 import { removeUnusedCovers, resolveCover } from '@/lib/attachments';
@@ -19,7 +29,7 @@ import { attachmentErrorKey } from '@/components/trip/AttachmentList';
 export default function EditTripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const theme = useTheme();
   const invalidateTrip = useInvalidateTrip();
   const { user } = useAuth();
@@ -37,7 +47,38 @@ export default function EditTripScreen() {
   );
   const loadError = tripQuery.isError ? t('trip.fetchError') : null;
 
+  const daysQuery = useTripDays(id);
+  const itemsQuery = useTripItems(id);
+
+  /** Stays that would start before or end after the new dates (#136). */
+  const staysOutside = (start: string, end: string) => {
+    const dayDate = new Map((daysQuery.data ?? []).map((d) => [d.id, d.day_date]));
+    return (itemsQuery.data ?? []).flatMap((item) => {
+      const checkIn = item.trip_day_id ? dayDate.get(item.trip_day_id) : undefined;
+      if (!checkIn || !isStay(item)) return [];
+      const checkOut = checkOutDate(item, checkIn);
+      return checkIn < start || checkOut > end ? [{ item, checkIn, checkOut }] : [];
+    });
+  };
+
   const handleUpdate = async (values: TripFormOutput) => {
+    // Plans on removed days are refused by the database; stays that run past
+    // the new dates are allowed, but asked about so it isn't missed.
+    const outside = staysOutside(values.startDate, values.endDate);
+    if (outside.length > 0) {
+      const lang = language === 'en' ? 'en' : 'tr';
+      const names = outside
+        .map((s) => `${s.item.title} (${formatDayRangeLabel(s.checkIn, s.checkOut, lang)})`)
+        .join('\n');
+      const proceed = await new Promise<boolean>((resolve) =>
+        showDialog(t('trip.staysOutsideTitle'), t('trip.staysOutsideText').replace('{stays}', names), [
+          { text: t('trip.cancel'), style: 'cancel', onPress: () => resolve(false) },
+          { text: t('reservations.saveAnyway'), onPress: () => resolve(true) },
+        ])
+      );
+      if (!proceed) return;
+    }
+
     // A photo picked on the device is uploaded first (#75).
     let cover;
     try {
