@@ -11,7 +11,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { showDialog } from '@/components/ui/Dialog';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { IconSymbol, type IconSymbolName } from '@/components/ui/IconSymbol';
+import { SheetOption, sheetOptionStyles } from '@/components/ui/SheetOption';
 import { KeyboardFill } from '@/components/ui/KeyboardFill';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation, type TranslationKey } from '@/localization';
@@ -35,6 +37,14 @@ import { NoRowsAffectedError } from '@/lib/queries/trips';
 import { useIsOnline } from '@/lib/network';
 
 const SECTIONS: ChecklistKind[] = ['packing', 'todo'];
+
+const TEMPLATE_ICONS: Record<ChecklistTemplateKey, IconSymbolName> = {
+  abroad: 'globe',
+  city: 'map',
+  beach: 'weather.clear',
+  camping: 'mappin',
+  winter: 'weather.snow',
+};
 
 interface ChecklistPanelProps {
   tripId: string;
@@ -178,14 +188,9 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
     add.mutate(rows, { onError: (e) => showError(e, 'checklist.saveError') });
   };
 
-  const chooseTemplate = () =>
-    showDialog(t('checklist.addTemplate'), t('checklist.addTemplateText'), [
-      ...CHECKLIST_TEMPLATE_ORDER.map((key) => ({
-        text: t(`checklist.templates.${key}` as TranslationKey),
-        onPress: () => addTemplate(key),
-      })),
-      { text: t('item.cancel'), style: 'cancel' as const },
-    ]);
+  // A bottom sheet like the other choices (#136), not a dialog of buttons.
+  const [choosingTemplate, setChoosingTemplate] = useState(false);
+  const chooseTemplate = () => setChoosingTemplate(true);
 
   const renderItem = (item: ChecklistItem) => {
     const changeable = canChange(item);
@@ -403,6 +408,27 @@ export function ChecklistPanel({ tripId, canEdit, userId }: ChecklistPanelProps)
       )}
 
       {SECTIONS.map(renderSection)}
+
+      <BottomSheet
+        visible={choosingTemplate}
+        title={t('checklist.addTemplate')}
+        hint={t('checklist.addTemplateText')}
+        onClose={() => setChoosingTemplate(false)}
+      >
+        <View style={sheetOptionStyles.list}>
+          {CHECKLIST_TEMPLATE_ORDER.map((key) => (
+            <SheetOption
+              key={key}
+              icon={TEMPLATE_ICONS[key]}
+              label={t(`checklist.templates.${key}` as TranslationKey)}
+              onPress={() => {
+                setChoosingTemplate(false);
+                addTemplate(key);
+              }}
+            />
+          ))}
+        </View>
+      </BottomSheet>
     </ScrollView>
     </KeyboardFill>
   );

@@ -163,7 +163,8 @@ function ReservationCard({
         <View style={styles.placeRow}>
           <IconSymbol name="mappin" size={14} color={theme.textSecondary} />
           <ThemedText type="small" themeColor="textSecondary" style={styles.shrink}>
-            {place.address ? `${place.name}, ${place.address}` : place.name}
+            {/* The address often starts with the name already ("Ilıca, Ilıca, Çeşme"). */}
+            {place.address && !place.address.startsWith(place.name) ? `${place.name}, ${place.address}` : (place.address ?? place.name)}
           </ThemedText>
         </View>
       ) : null}

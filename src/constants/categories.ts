@@ -266,6 +266,24 @@ export function categoryForType(type: string): Category {
   return CATEGORIES[isItemType(type) ? TYPE_TO_CATEGORY[type] : 'sight'];
 }
 
+/**
+ * Travelling on your own (car, bike, on foot) or by taxi has no company,
+ * flight number, seat or gate (#136): only these of the transport fields.
+ */
+const OWN_TRANSPORT_FIELDS: Partial<Record<ItemType, readonly FieldKey[]>> = {
+  car: ['passengers'],
+  taxi: ['company', 'passengers'],
+  bicycle: [],
+  walk: [],
+};
+
+/** The detail fields asked for this type. */
+export function fieldsForType(type: string): readonly FieldDef[] {
+  const { fields } = categoryForType(type);
+  const only = isItemType(type) ? OWN_TRANSPORT_FIELDS[type] : undefined;
+  return only ? fields.filter((f) => only.includes(f.key)) : fields;
+}
+
 /** The category's "other" subtype (the last in its list). */
 export function otherSubtype(category: CategoryKey): ItemType {
   const { subtypes } = CATEGORIES[category];

@@ -227,6 +227,10 @@ export const dictionaries = {
     // Common
     common: {
       done: 'Tamam',
+      leaveTitle: 'Değişiklikler kaydedilmesin mi?',
+      leaveText: 'Bu ekrandan çıkarsan girdiklerin silinir.',
+      keepEditing: 'Devam et',
+      discard: 'Çık',
       hour: 'Saat',
       minute: 'Dakika',
       loading: 'Yükleniyor...',
@@ -694,6 +698,9 @@ export const dictionaries = {
       updateError: 'Gezi güncellenemedi',
       deleteSuccess: 'Gezi silindi',
       deleteError: 'Gezi silinemedi',
+      saveFailedTitle: 'Gezi kaydedilemedi',
+      staysOutsideTitle: 'Konaklama gezinin dışında kalıyor',
+      staysOutsideText: 'Bu konaklama yeni tarihlerin dışına taşıyor:\n{stays}\n\nGeziyi yine de kaydedersen konaklamanın tarihlerini ayrıca düzeltmen gerekir.',
       dateRangeRejectedItems: 'Tarih aralığı değiştirilemiyor. Yeni tarih aralığının dışında kalan günlerde planlar bulunuyor.',
     },
     // Trip Item
@@ -724,6 +731,7 @@ export const dictionaries = {
       templates: {
         abroad: "Yurt dışı",
         city: "Şehir gezisi",
+        beach: "Yaz / plaj",
         camping: "Kamp",
         winter: "Kış tatili",
       },
@@ -924,7 +932,13 @@ export const dictionaries = {
       category: 'Kategori',
       otherSubtype: 'Diğer',
       customType: 'Ne tür?',
-      customTypePlaceholder: 'Ör. Spa, Teleferik',
+      customTypePlaceholder: {
+        transport: 'Ör. Teleferik, Tekne turu',
+        food: 'Ör. Balıkçı, Meyhane',
+        sight: 'Ör. Plaj, Kilise',
+        event: 'Ör. Spa, Festival',
+        stay: 'Ör. Bungalov, Pansiyon',
+      },
       categoryRequired: 'Bir kategori seç.',
       subtypeTitle: '{category} türü',
       when: 'Ne kadar sürecek?',
@@ -1170,6 +1184,10 @@ export const dictionaries = {
     },
     // Common
     common: {
+      leaveTitle: 'Discard your changes?',
+      leaveText: 'If you leave this screen, what you entered is lost.',
+      keepEditing: 'Keep editing',
+      discard: 'Leave',
       done: 'Done',
       hour: 'Hour',
       minute: 'Minute',
@@ -1638,6 +1656,9 @@ export const dictionaries = {
       updateError: 'Failed to update trip',
       deleteSuccess: 'Trip deleted',
       deleteError: 'Failed to delete trip',
+      saveFailedTitle: "Couldn't save the trip",
+      staysOutsideTitle: "A stay runs outside the trip",
+      staysOutsideText: "This stay goes beyond the new dates:\n{stays}\n\nIf you save the trip anyway, change the stay's dates too.",
       dateRangeRejectedItems: "The date range can't be changed because days outside the new range contain plans.",
     },
     // Trip Item
@@ -1668,6 +1689,7 @@ export const dictionaries = {
       templates: {
         abroad: "Abroad",
         city: "City break",
+        beach: "Summer / beach",
         camping: "Camping",
         winter: "Winter holiday",
       },
@@ -1867,7 +1889,13 @@ export const dictionaries = {
       category: 'Category',
       otherSubtype: 'Other',
       customType: 'What kind?',
-      customTypePlaceholder: 'E.g. Spa, Cable car',
+      customTypePlaceholder: {
+        transport: 'E.g. Cable car, Boat tour',
+        food: 'E.g. Seafood, Tavern',
+        sight: 'E.g. Beach, Church',
+        event: 'E.g. Spa, Festival',
+        stay: 'E.g. Bungalow, Guesthouse',
+      },
       categoryRequired: 'Pick a category.',
       subtypeTitle: 'Type of {category}',
       when: 'How long will it take?',

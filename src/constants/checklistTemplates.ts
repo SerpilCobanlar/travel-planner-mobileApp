@@ -5,11 +5,11 @@
 import type { LanguagePreference as Language } from '@/context/PreferencesContext';
 
 export type ChecklistKind = 'packing' | 'todo';
-export type ChecklistTemplateKey = 'abroad' | 'camping' | 'city' | 'winter';
+export type ChecklistTemplateKey = 'abroad' | 'beach' | 'camping' | 'city' | 'winter';
 
 type TemplateItem = { kind: ChecklistKind; tr: string; en: string };
 
-export const CHECKLIST_TEMPLATE_ORDER: ChecklistTemplateKey[] = ['abroad', 'city', 'camping', 'winter'];
+export const CHECKLIST_TEMPLATE_ORDER: ChecklistTemplateKey[] = ['abroad', 'city', 'beach', 'camping', 'winter'];
 
 const TEMPLATES: Record<ChecklistTemplateKey, TemplateItem[]> = {
   abroad: [
@@ -49,6 +49,18 @@ const TEMPLATES: Record<ChecklistTemplateKey, TemplateItem[]> = {
     { kind: 'packing', tr: 'İlk yardım çantası', en: 'First aid kit' },
     { kind: 'packing', tr: 'Sinek kovucu', en: 'Insect repellent' },
     { kind: 'packing', tr: 'Çöp poşetleri', en: 'Rubbish bags' },
+  ],
+  // Summer by the sea (#136).
+  beach: [
+    { kind: 'todo', tr: 'Plaj ya da şezlong yerini ayırt', en: 'Book beach loungers' },
+    { kind: 'todo', tr: 'Tekne turu saatlerine bak', en: 'Check boat tour times' },
+    { kind: 'packing', tr: 'Mayo', en: 'Swimsuit' },
+    { kind: 'packing', tr: 'Güneş kremi', en: 'Sunscreen' },
+    { kind: 'packing', tr: 'Güneş gözlüğü', en: 'Sunglasses' },
+    { kind: 'packing', tr: 'Şapka', en: 'Sun hat' },
+    { kind: 'packing', tr: 'Plaj havlusu', en: 'Beach towel' },
+    { kind: 'packing', tr: 'Terlik', en: 'Flip-flops' },
+    { kind: 'packing', tr: 'Su geçirmez telefon kılıfı', en: 'Waterproof phone case' },
   ],
   winter: [
     { kind: 'todo', tr: 'Kayak pası ya da ekipman kirala', en: 'Ski pass or equipment rental' },

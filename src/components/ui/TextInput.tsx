@@ -47,6 +47,7 @@ export function TextInput({
         }
       ]}>
         <RNTextInput
+          {...props}
           style={[
             styles.input,
             props.multiline && styles.multilineInput,
@@ -63,7 +64,6 @@ export function TextInput({
             setIsFocused(false);
             props.onBlur?.(e);
           }}
-          {...props}
         />
 
         {isPassword && (

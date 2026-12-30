@@ -1,5 +1,7 @@
 import { RelativePathString, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
+import { differs, useConfirmLeave } from '@/hooks/use-confirm-leave';
+import { hourAfter } from '@/components/ui/TimeSheet';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { StopField } from '@/components/trip/StopField';
@@ -18,6 +20,7 @@ import {
   isOtherSubtype,
   otherSubtype,
   type ItemType,
+  fieldsForType,
 } from '@/constants/categories';
 import { getCurrencyOptions } from '@/constants/currencies';
 import { Radii } from '@/constants/theme';
@@ -90,13 +93,18 @@ export function ReservationForm({
   // The screen's trip: the location picker opens at its destination (#116).
   const { id: tripId } = useLocalSearchParams<{ id?: string }>();
   const [values, setValues] = useState(defaultValues);
-  const [errors, setErrors] = useState<ReservationErrors>({});
+  // After the first save attempt the messages follow the fields, so one goes
+  // away as soon as it is fixed (#136).
+  const [triedSave, setTriedSave] = useState(false);
+  const errors: ReservationErrors = triedSave ? validateReservation(values) : {};
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(() => !!defaultValues.notes || !!defaultValues.cost);
   // The title we filled in from a subtype; replaced when the subtype changes, kept once edited.
   const autoTitle = useRef<string | null>(null);
+  // Whether the user wrote the title (or it was saved before), not us.
+  const [titleTyped, setTitleTyped] = useState(() => !!defaultValues.title.trim());
   // The title we filled in from a picked place; another place replaces it (#116).
   const placeTitle = useRef<string | null>(null);
   // Picking a kind saves it as its "other" without selecting that chip; once
@@ -108,6 +116,8 @@ export function ReservationForm({
   const category = reservationCategory(values) as ReservationCategory | null;
   const isStay = category === 'stay';
   const set = (patch: Partial<ReservationFormValues>) => setValues((v) => ({ ...v, ...patch }));
+  // Ask before throwing away what was typed (#136).
+  useConfirmLeave(differs(values, defaultValues), saving);
   const subtypeLabel = (type: ItemType) => t(`item.types.${type}` as TranslationKey);
 
   const withStop = (v: ReservationFormValues, field: 'from' | 'to', stop: Stop): ReservationFormValues => {
@@ -220,7 +230,7 @@ export function ReservationForm({
 
   const submit = async () => {
     const found = validateReservation(values);
-    setErrors(found);
+    setTriedSave(true);
     if (Object.keys(found).length > 0) return;
 
     // Two stays on the same nights can be on purpose (a backup booking, a split
@@ -355,7 +365,7 @@ export function ReservationForm({
               <TextInput
                 value={values.customType}
                 onChangeText={(customType) => set({ customType })}
-                placeholder={t('item.customTypePlaceholder')}
+                placeholder={t(`item.customTypePlaceholder.${category}` as TranslationKey)}
                 maxLength={CUSTOM_TYPE_MAX_LENGTH}
               />
             </>
@@ -365,9 +375,15 @@ export function ReservationForm({
           <ThemedText style={styles.label}>{t('item.title')}</ThemedText>
           <TextInput
             value={values.title}
-            onChangeText={(title) => set({ title })}
+            onChangeText={(title) => {
+              setTitleTyped(true);
+              set({ title });
+            }}
             placeholder={t('item.title')}
             maxLength={120}
+            // A title we filled in is selected on tap, so typing replaces it
+            // instead of making "OtelIlica Otel" (#136).
+            selectTextOnFocus={!!values.title && !titleTyped}
           />
           <FieldError message={errors.title} />
 
@@ -465,6 +481,8 @@ export function ReservationForm({
                 label={t(TIME_LABELS[category][1])}
                 value={values.endTime}
                 onChange={(endTime) => set({ endTime })}
+                // A stay's check-out is another day; other bookings end later that day.
+                fallback={isStay ? undefined : hourAfter(values.startTime)}
               />
             </View>
           </View>
@@ -514,11 +532,11 @@ export function ReservationForm({
           )}
 
           {/* Kind specific details */}
-          {CATEGORIES[category].fields.some(isDetailField) && (
+          {(values.type ? fieldsForType(values.type) : CATEGORIES[category].fields).some(isDetailField) && (
             <View style={styles.section}>
               <ThemedText style={styles.label}>{t('reservations.details')}</ThemedText>
               <View style={styles.fieldGrid}>
-                {CATEGORIES[category].fields.filter(isDetailField).map((field) => (
+                {(values.type ? fieldsForType(values.type) : CATEGORIES[category].fields).filter(isDetailField).map((field) => (
                   <View key={field.key} style={styles.fieldCell}>
                     <ThemedText style={styles.fieldLabel} themeColor="textSecondary">
                       {t(`item.fields.${field.key}` as TranslationKey)}
